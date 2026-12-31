@@ -1,0 +1,1445 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<!-- ===== PAGINA TURNI PER GITHUB PAGES =====
+     Unica cosa da modificare: tra le virgolette qui sotto incolla l'URL dell'app web
+     (Apps Script → Esegui il deployment → Gestisci deployment → URL, quello che finisce con /exec) -->
+<script>window.API_URL = "INCOLLA_QUI_URL_APP_WEB";</script>
+<meta name="robots" content="noindex, nofollow">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root{
+    --verde:#1F4E3D; --verde2:#2E6B55; --rosso:#B3261E; --rosa:#FDE7E4; --ok:#2E7D32; --okbg:#E8F3EA;
+    --grigio:#6B6B6B; --chiuso:#ECECEC; --linea:#D9D9D9; --crema:#FBF6E9; --bg:#F5F6F4;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font:15px/1.4 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;background:var(--bg);color:#1d1d1d}
+  header{background:var(--verde);color:#fff;padding:12px 16px;position:sticky;top:0;z-index:20;box-shadow:0 2px 6px rgba(0,0,0,.15)}
+  header h1{margin:0;font-size:18px}
+  header .sub{font-size:12px;opacity:.8}
+  nav{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap}
+  nav button{background:transparent;border:1px solid rgba(255,255,255,.4);color:#fff;border-radius:18px;padding:6px 14px;font-size:14px;cursor:pointer}
+  nav button.on{background:#fff;color:var(--verde);font-weight:600}
+  main{padding:14px;max-width:1300px;margin:0 auto}
+  .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:12px}
+  .kpi{background:#fff;border-radius:10px;padding:10px 12px;border:1px solid var(--linea)}
+  .kpi b{display:block;font-size:24px}
+  .kpi span{font-size:12px;color:var(--grigio)}
+  .kpi.red b{color:var(--rosso)}
+  .bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+  .chip{border:1px solid var(--linea);background:#fff;border-radius:16px;padding:5px 12px;font-size:13px;cursor:pointer}
+  .chip.on{background:var(--verde);color:#fff;border-color:var(--verde)}
+  input[type=text],input[type=number],input[type=tel],input[type=email],select,textarea{font:inherit;padding:7px 9px;border:1px solid #BDBDBD;border-radius:8px;background:#fff}
+  label.chk{display:flex;gap:6px;align-items:center;font-size:14px;cursor:pointer}
+  .week{margin:18px 0 6px;color:var(--verde);font-size:17px;font-weight:700}
+  .day{background:#fff;border:1px solid var(--linea);border-radius:12px;margin-bottom:12px;overflow:hidden}
+  .day.wknd .dh{background:var(--crema)}
+  .dh{display:flex;justify-content:space-between;align-items:baseline;padding:8px 12px;border-bottom:1px solid var(--linea);gap:8px;flex-wrap:wrap}
+  .dh .d{font-weight:700;font-size:16px}
+  .dh .n{color:var(--rosso);font-style:italic;font-size:13px}
+  .dh .tot{font-size:13px;color:var(--grigio)}
+  .turni{display:grid;grid-template-columns:repeat(var(--n,4),minmax(0,1fr))}
+  @media (max-width:900px){.turni{grid-template-columns:repeat(2,minmax(0,1fr))}}
+  @media (max-width:520px){.turni{grid-template-columns:minmax(0,1fr)}}
+  .t{min-width:0;padding:8px 10px;border-right:1px solid var(--linea);border-bottom:1px solid var(--linea);min-height:90px}
+  .t.miss{background:#FFF4DC}
+  .t.full{background:#CFEBD5;box-shadow:inset 0 0 0 2px #2E7D32}
+  .t.full .badge.ok{font-size:13px;padding:3px 10px}
+  .day.ok .dh{background:#CFEBD5}
+  .day.ok .dh .tot{color:#1B5E20;font-weight:700}
+  .t.closed{background:var(--chiuso);color:var(--grigio)}
+  .tdate{display:none;background:var(--verde);color:#fff;border-radius:6px;padding:1px 6px;margin-right:6px;font-size:12px;font-weight:700;white-space:nowrap}
+  @media (max-width:900px){.tdate{display:inline-block}}
+  .th{display:flex;justify-content:space-between;align-items:center;font-size:13px;margin-bottom:4px}
+  .th b{font-size:14px}
+  .gear{border:none;background:none;cursor:pointer;font-size:15px;opacity:.55;padding:2px}
+  .gear:hover{opacity:1}
+  .badge{display:inline-block;font-size:12px;font-weight:700;border-radius:10px;padding:1px 8px;margin-bottom:6px}
+  .badge.m{background:var(--rosso);color:#fff}
+  .badge.ok{background:var(--ok);color:#fff}
+  .badge.c{background:#999;color:#fff}
+  .ev{font-size:12px;font-weight:700;color:var(--rosso);margin-bottom:4px}
+  .p{display:block;width:100%;text-align:left;border:none;background:rgba(255,255,255,.75);border-radius:6px;padding:3px 7px;margin:2px 0;font:inherit;font-size:14px;cursor:pointer}
+  .p:hover{background:#fff;box-shadow:0 0 0 1px var(--verde2) inset}
+  .p.hl{background:#FFE082;font-weight:700}
+  .slot{border:1.5px dashed #E3A39B;border-radius:6px;height:22px;margin:3px 0}
+  .slots{display:flex;flex-wrap:wrap;gap:3px;margin:4px 0}
+  .slots i{width:14px;height:14px;border:1.5px solid #9E9E9E;border-radius:50%;display:inline-block}
+  .add{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+  .add input{flex:1 1 130px;min-width:0;padding:5px 7px;font-size:14px}
+  .add button{flex:0 0 auto}
+  .add button,.btn{background:var(--verde);color:#fff;border:none;border-radius:8px;padding:6px 12px;font:inherit;font-size:14px;cursor:pointer}
+  .btn.sec{background:#fff;color:var(--verde);border:1px solid var(--verde)}
+  .btn.del{background:var(--rosso)}
+  dialog{border:none;border-radius:14px;padding:18px;max-width:420px;width:92vw;box-shadow:0 10px 40px rgba(0,0,0,.3)}
+  dialog h3{margin:0 0 10px;color:var(--verde)}
+  dialog .row{display:flex;flex-direction:column;gap:4px;margin:10px 0}
+  dialog .row label{font-size:13px;color:var(--grigio)}
+  dialog .acts{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:14px}
+  #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#222;color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;opacity:0;transition:opacity .25s;z-index:50;pointer-events:none;max-width:90vw}
+  #toast.show{opacity:.95}
+  #toast.err{background:var(--rosso)}
+  #loading{position:fixed;top:0;left:0;right:0;height:3px;background:linear-gradient(90deg,transparent,#F3C64F,transparent);background-size:200% 100%;animation:ld 1s linear infinite;z-index:60;display:none}
+  @keyframes ld{from{background-position:200% 0}to{background-position:-200% 0}}
+  table.v{width:100%;border-collapse:collapse;background:#fff;border-radius:10px;overflow:hidden}
+  table.v th{background:var(--verde);color:#fff;text-align:left;padding:8px;font-size:13px}
+  table.v td{padding:7px 8px;border-bottom:1px solid var(--linea);font-size:14px;vertical-align:top}
+  table.v tr.zero td:first-child{color:var(--rosso);font-weight:600}
+  table.v tr:hover td{background:#FAFAF7;cursor:pointer}
+  .det{font-size:13px;color:var(--grigio)}
+  textarea{width:100%;min-height:320px;font-size:14px}
+  .empty{padding:30px;text-align:center;color:var(--grigio)}
+  .cas{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+  .cas button{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.35);color:#fff;border-radius:10px;padding:6px 14px;font-size:15px;font-weight:600;cursor:pointer}
+  .cas button.on{background:#F3C64F;border-color:#F3C64F;color:#1d1d1d}
+  .resp{font-size:12.5px;margin:0 0 5px;color:var(--verde);font-weight:600}
+  .resp.vuoto{color:#B07A00;font-weight:500}
+  .t.ev{background:#F4F1FA}
+  .badge.e{background:#7B6A9E;color:#fff}
+.t.span2{grid-column:span 2}
+  .p.m{background:#DCEBFA;box-shadow:inset 4px 0 0 #1B6FA8}
+  .p.f{background:#FCE4EC;box-shadow:inset 4px 0 0 #D81B60}
+  .p.x{background:#fff;box-shadow:inset 4px 0 0 #9E9E9E}
+  .p.res{background:transparent;border:1.5px dashed #1B6FA8;color:#1B6FA8;font-style:italic}
+  .p.virt{cursor:default;box-sizing:border-box}
+  .slots i.u{border-color:#1B6FA8;background:#1B6FA8}
+  .badge.u{background:#1B6FA8;color:#fff}
+  .badge.um{background:#fff;color:#B3261E;border:1.5px solid #B3261E}
+  .leg{font-size:12.5px;color:#555;display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:-4px 0 8px}
+  .leg i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:4px;vertical-align:-1px}
+  .sx{font-weight:700} .sx.M{color:#1B6FA8} .sx.F{color:#D81B60} .sx.N{color:#B07A00}
+  .impbox{background:#fff;border:1px solid var(--linea);border-radius:12px;padding:14px 16px;margin-bottom:14px}
+  .impbox h3{margin:0 0 6px;color:var(--verde)}
+  .impgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin:10px 0}
+  .impgrid label{display:flex;flex-direction:column;gap:3px;font-size:12.5px;color:var(--grigio)}
+  .rchip{display:inline-flex;align-items:center;gap:6px;background:#F1F4F2;border-radius:16px;padding:4px 6px 4px 12px;margin:3px 4px 3px 0;font-size:14px}
+  .rchip button{border:none;background:#ddd;border-radius:50%;width:22px;height:22px;cursor:pointer;font-size:13px;line-height:1}
+  .zh{font-size:11.5px;font-weight:700;color:#555;margin:7px 0 2px;text-transform:uppercase;letter-spacing:.4px;display:flex;justify-content:space-between}
+  .zh span{font-weight:500;color:#888}
+  .add select{flex:1 1 90px;min-width:0;padding:5px 4px;font-size:13px}
+  .dup{background:#FFF6E0;border:1px solid #F3C64F;border-radius:10px;padding:10px 12px;margin-bottom:12px}
+  .dup b{color:#8A5A00} .dup .r{display:flex;align-items:center;gap:8px;margin-top:6px;flex-wrap:wrap}
+  .dup .r span{flex:1;min-width:200px}
+  @media (max-width:520px){.t.span2{grid-column:auto}}
+  #tgFiltri{display:none;margin-bottom:8px}
+  body.vol .solo-adm{display:none !important}
+  .p.att{background:#FFF8E1 !important;box-shadow:inset 4px 0 0 #E08A00 !important;border:1.5px dashed #E08A00;font-style:italic}
+  .p.att::before{content:'⏳ ';font-style:normal}
+  .p.att small{color:#B06A00;font-size:11px;font-style:normal;margin-left:4px}
+  .p.mio{outline:2px solid #F3C64F}
+  .prenota{display:block;width:100%;margin-top:8px;background:#fff;color:var(--verde);border:2px solid var(--verde);border-radius:10px;padding:9px;font:inherit;font-weight:700;font-size:15px;cursor:pointer}
+  .prenota:hover{background:var(--verde);color:#fff}
+  .avviso{background:#FFF8E1;border:1px solid #F3C64F;border-radius:10px;padding:8px 12px;margin-bottom:10px;font-size:14px}
+  .att-r{display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid #eee;flex-wrap:wrap}
+  .att-r span{flex:1;min-width:180px}
+  .att-r .btn{padding:5px 10px}
+  @media (max-width:600px){
+    main{padding:10px}
+    .kpis{grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:8px}
+    .kpi{padding:5px 7px} .kpi b{font-size:17px} .kpi span{font-size:10.5px;line-height:1.2;display:block}
+    #weeks{flex-wrap:nowrap;overflow-x:auto;margin-bottom:8px;padding-bottom:2px}
+    #weeks .chip{white-space:nowrap;flex:0 0 auto}
+    #tgFiltri{display:inline-block}
+    header{padding:8px 10px} header h1{font-size:16px} header .sub{font-size:11px}
+    .cas{margin-top:5px} .cas button{padding:4px 10px;font-size:13.5px}
+    nav{margin-top:6px;gap:4px} nav button{padding:4px 9px;font-size:12.5px}
+    #extra{display:none} #extra.on{display:block}
+    .week{margin:10px 0 4px}
+  }
+</style>
+</head>
+<body>
+<div id="loading"></div>
+<header>
+  <h1 id="titolo">Turni Casette · Natale 2026</h1>
+  <div class="sub" id="sub">Caricamento…</div>
+  <div class="cas" id="casSel"></div>
+  <nav>
+    <button data-tab="turni" class="on">Turni</button>
+    <button data-tab="vol" class="solo-adm">Volontari</button>
+    <button data-tab="msg" class="solo-adm">Messaggio</button>
+    <button data-tab="imp" class="solo-adm">⚙️ Impostazioni</button>
+    <span style="flex:1"></span>
+    <button data-exp="xlsx" class="solo-adm" title="Scarica il file Excel della casetta">⬇ Excel</button>
+    <button data-exp="pdfsave" title="Scarica il PDF formattato">⬇ PDF</button>
+    <button data-exp="pdf" title="Crea il PDF e condividilo (WhatsApp, email…)">📤 Condividi PDF</button>
+    <button data-exp="attesa" id="btAttesa" class="solo-adm" hidden>⏳ Da approvare</button>
+    <button data-exp="login" id="btLogin" title="Area amministratore">🔐</button>
+  </nav>
+</header>
+<main>
+  <section id="tab-turni">
+    <div class="kpis" id="kpis"></div>
+    <div class="bar" id="weeks"></div>
+    <button type="button" class="chip" id="tgFiltri">🔎 Filtri e legenda</button>
+    <div id="extra">
+    <div class="bar">
+      <label class="chk"><input type="checkbox" id="fScoperti" autocomplete="off"> Solo turni scoperti</label>
+      <label class="chk"><input type="checkbox" id="fPassati" checked autocomplete="off"> Nascondi giorni passati</label>
+      <input type="text" id="fNome" list="dl-vol" placeholder="🔍 Evidenzia volontario…" style="flex:1;min-width:200px">
+    </div>
+    <div class="leg" id="leg"></div>
+    </div>
+    <div id="grid"></div>
+  </section>
+
+  <section id="tab-vol" hidden>
+    <div class="bar">
+      <input type="text" id="vCerca" placeholder="🔍 Cerca…" style="flex:1;min-width:180px">
+      <label class="chk"><input type="checkbox" id="vZero"> Solo senza turni</label>
+      <select id="vOrd"><option value="nome">Ordina per nome</option><option value="n">Ordina per n. turni</option></select>
+      <button class="btn" id="vNuovo">+ Nuovo volontario</button>
+    </div>
+    <div id="vDup"></div>
+    <table class="v"><thead id="vHead"></thead><tbody id="vBody"></tbody></table>
+  </section>
+
+  <section id="tab-msg" hidden>
+    <div class="bar">
+      <select id="mPeriodo"></select>
+      <label class="chk"><input type="checkbox" id="mDett" checked> Indica quanti mancano</label>
+      <button class="btn" id="mCopia">📋 Copia</button>
+      <a class="btn" id="mWa" target="_blank" style="text-decoration:none;background:#25D366">WhatsApp</a>
+    </div>
+    <textarea id="mTesto"></textarea>
+  </section>
+
+  <section id="tab-imp" hidden>
+    <div id="impCas"></div>
+    <div class="impbox"><h3>👤 Responsabili di turno</h3>
+      <div class="det">Persone che possono essere scelte come responsabile nei turni (con ⚙️ sul turno).</div>
+      <div id="impResp"></div>
+      <form class="add" id="impRespAdd" style="max-width:420px"><input list="dl-vol" placeholder="Aggiungi responsabile…" autocomplete="off"><button>+</button></form>
+    </div>
+  </section>
+</main>
+<datalist id="dl-vol"></datalist>
+<dialog id="dlg"><div id="dlgBody"></div></dialog>
+<div id="toast"></div>
+<script>
+/* Pagina pubblicata fuori da Google (GitHub Pages): google.script.run viene sostituito da chiamate all'API JSON
+   dell'app web. Così la pagina funziona anche nei browser con più account Google. */
+if (window.API_URL && !(window.google && window.google.script)) {
+  window.google = { script: { get run(){
+    let ok = null, ko = null;
+    const p = new Proxy({}, { get(_, fn){
+      if (fn === 'withSuccessHandler') return f => { ok = f; return p; };
+      if (fn === 'withFailureHandler') return f => { ko = f; return p; };
+      return (...args) => {
+        fetch(window.API_URL, { method: 'POST', redirect: 'follow', headers: {'Content-Type': 'text/plain;charset=utf-8'}, body: JSON.stringify({fn, args}) })
+          .then(r => { if (!r.ok) throw new Error('Server non raggiungibile (' + r.status + ')'); return r.json(); })
+          .then(j => j.ok ? (ok && ok(j.r)) : (ko && ko(new Error(j.err))))
+          .catch(e => ko && ko(e instanceof Error ? e : new Error(String(e))));
+      };
+    }});
+    return p;
+  } } };
+}
+/* ================= stato ================= */
+let D = {turni:[], iscr:[], vol:[], casette:[], responsabili:[]};
+let settSel = 'tutte';
+let casSel = (() => { try { return localStorage.getItem('casSel') || ''; } catch(_) { return ''; } })();
+const GG = ['dom','lun','mar','mer','gio','ven','sab'];
+const GGL = ['Domenica','Lunedì','Martedì','Mercoledì','Giovedì','Venerdì','Sabato'];
+const MESI = ['gennaio','febbraio','marzo','aprile','maggio','giugno','luglio','agosto','settembre','ottobre','novembre','dicembre'];
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const dt = iso => { const [y,m,d] = iso.split('-').map(Number); return new Date(y, m-1, d); };
+const isoDi = d => `${d.getFullYear()}-${('0'+(d.getMonth()+1)).slice(-2)}-${('0'+d.getDate()).slice(-2)}`;
+const mioNome = () => { try { return localStorage.getItem('mioNome') || ''; } catch(_) { return ''; } };
+const oggi = () => { const n = new Date(); return new Date(n.getFullYear(), n.getMonth(), n.getDate()); };
+
+/* ================= chiamate al server ================= */
+/* accesso: i volontari usano la pagina senza password, l'amministratore con un token salvato nel browser */
+let TK = (() => { try { return localStorage.getItem('admTk') || ''; } catch(_) { return ''; } })();
+const PUBBLICHE = ['getData', 'login', 'logout', 'prenota'];
+const isAdmin = () => !!D.admin;
+function chiama(fn, args){
+  return new Promise((res, rej) => {
+    const r = google.script.run.withSuccessHandler(res).withFailureHandler(e => {
+      if (String((e && e.message) || e).includes('ACCESSO:')) esciAdmin(true);
+      rej(e);
+    });
+    if (fn === 'getData') r.getData(TK);
+    else if (PUBBLICHE.includes(fn)) r[fn](...args);
+    else r.adm(TK, fn, args);
+  });
+}
+function api(fn, ...args){
+  $('#loading').style.display = 'block';
+  return chiama(fn, args).finally(() => { $('#loading').style.display = inVolo ? 'block' : 'none'; });
+}
+function esciAdmin(scaduto){
+  if (TK) { try { google.script.run.logout(TK); } catch(_){} }
+  TK = ''; try { localStorage.removeItem('admTk'); } catch(_){}
+  D.admin = false; showTab('turni');
+  if (scaduto) toast('Accesso amministratore scaduto: inserisci di nuovo la password', true);
+  carica(true);
+}
+function dlgLogin(){
+  openDlg(`<h3>🔐 Area amministratore</h3><div class="det">Serve per modificare turni, volontari e impostazioni e per approvare le prenotazioni.</div>
+    <form id="lgF"><div class="row"><label>Password</label><input type="password" id="lgP" autocomplete="current-password" autofocus></div>
+    <div class="acts"><button type="button" class="btn sec" id="lgA">Annulla</button><button class="btn">Entra</button></div></form>`);
+  $('#lgA').onclick = closeDlg;
+  $('#lgF').onsubmit = async e => {
+    e.preventDefault();
+    try { TK = await api('login', $('#lgP').value); try { localStorage.setItem('admTk', TK); } catch(_){}
+      closeDlg(); await carica(); toast('Accesso amministratore attivo'); }
+    catch(err){ toast((err && err.message) || String(err), true); $('#lgP').select(); }
+  };
+}
+/* salvataggio veloce: la modifica appare subito, il server lavora in coda */
+let coda = Promise.resolve(), inVolo = 0;
+function segnaSync(){ $('#loading').style.display = inVolo ? 'block' : 'none'; }
+window.addEventListener('beforeunload', e => { if (inVolo) { e.preventDefault(); e.returnValue = ''; } });
+function bg(fn, args, locale, okMsg){
+  try { locale(); } catch(e){ toast(e.message || String(e), true); return; }
+  render(); if (okMsg) toast(okMsg);
+  inVolo++; segnaSync();
+  coda = coda.then(() => chiama(fn, args))
+    .then(r => { inVolo--; if (!inVolo) { D = r; render(); } segnaSync(); })
+    .catch(e => {
+      inVolo--; segnaSync();
+      const m = (e && e.message) || String(e);
+      toast('⚠ Non salvato: ' + (m.includes('PIENO') ? 'il turno è già pieno' : m), true);
+      if (!inVolo) carica(true);
+    });
+}
+const nuovoVol = nome => { if (!(nome.toUpperCase() === nome || /\/| - /.test(nome)) && !D.vol.some(v => v.nome.toLowerCase() === nome.toLowerCase())) D.vol.push({nome, tel:'', email:'', sesso:''}); };
+function locAdd(id, nome, zona){
+  const qui = D.iscr.filter(i => i.id === id);
+  if (qui.some(i => i.nome.toLowerCase() === nome.toLowerCase())) throw new Error(nome + ' è già in questo turno');
+  const seg = qui.find(i => isSeg(i.nome));
+  if (seg && SESSO[nome] === 'M') { seg.nome = nome; if (zona) seg.zona = zona; }
+  else D.iscr.push({id, pos: qui.reduce((m, i) => Math.max(m, i.pos), 0) + 1, nome, zona: zona || ''});
+  nuovoVol(nome);
+}
+function locRem(id, nome){
+  const k = D.iscr.findIndex(i => i.id === id && i.nome === nome);
+  if (k >= 0) D.iscr.splice(k, 1);
+}
+const pieno = id => { const t = D.turni.find(t => t.id === id); return t && reali(t).length >= t.posti; };
+async function act(fn, args, okMsg){
+  try { D = await api(fn, ...args); render(); if (okMsg) toast(okMsg); return true; }
+  catch(e){
+    const m = (e && e.message) || String(e);
+    if (m.includes('PIENO')) return 'PIENO';
+    toast(m, true); return false;
+  }
+}
+function toast(m, err){ const t = $('#toast'); t.textContent = m; t.className = 'show' + (err ? ' err' : ''); clearTimeout(t._h); t._h = setTimeout(() => t.className = '', 2800); }
+
+/* ================= casette ================= */
+const casAttive = () => { const a = D.casette.filter(c => c.attiva !== false); return a.length ? a : D.casette; };
+function cfg(){ return casAttive().find(c => c.cod === casSel) || casAttive()[0] || {cod:'PAT', nome:'Casetta', icona:'', n:4, orari:[], resp:false}; }
+function turniCas(){ return D.turni.filter(t => t.cas === cfg().cod); }
+function setCas(c){ casSel = c; settSel = 'tutte'; daScorrere = true; try { localStorage.setItem('casSel', c); } catch(_){} $('#fNome').value = ''; render(); }
+const COLORI = {PAT:'#1B6FA8', BRU:'#A3201D'};   // azzurro Pattini, rosso Vin Brulè (sovrascrivibili con la colonna "Colore" del foglio Casette)
+function tema(){ const c = cfg(); return (c.colore && /^#?[0-9a-f]{6}$/i.test(c.colore) ? (c.colore[0] === '#' ? c.colore : '#' + c.colore) : COLORI[c.cod]) || '#1F4E3D'; }
+function rgb(hex){ return [1,3,5].map(i => parseInt(hex.slice(i, i+2), 16)); }
+function nomeBreve(c){ return c.nome.replace(/^Casetta\s+/i, ''); }
+
+/* ================= calcoli ================= */
+function iscrDi(id){ return D.iscr.filter(i => i.id === id).sort((a,b) => a.pos - b.pos); }
+let SESSO = {};
+const isSeg = n => /^uomo$/i.test(String(n).trim());
+function sessoN(n){ return isSeg(n) ? 'R' : (SESSO[n] || ''); }
+function reali(t){ return iscrDi(t.id).filter(i => !isSeg(i.nome)); }
+function mancano(t){ return t.chiuso ? 0 : Math.max(t.posti - reali(t).length, 0); }
+function cfgDi(cod){ return D.casette.find(c => c.cod === cod) || cfg(); }
+function minUomini(t){ return (t.minU !== null && t.minU !== undefined && t.minU !== '') ? Number(t.minU) : (cfgDi(t.cas).minU || 0); }
+function maschi(t){ return reali(t).filter(i => SESSO[i.nome] === 'M').length; }
+function riservati(t){ return iscrDi(t.id).filter(i => isSeg(i.nome)).length; }
+function uominiMancano(t){ if (t.chiuso || !t.posti) return 0; return Math.max(minUomini(t) - maschi(t), 0); }   // conta solo il minimo uomini (i vecchi segnaposto "UOMO" non pesano più)
+function zoneDi(cas){ return (cfgDi(cas).zone || []); }
+function zonaDi(i, cas){ const z = zoneDi(cas); if (!z.length) return ''; return z.find(x => x.toLowerCase() === String(i.zona || '').toLowerCase()) || z[z.length - 1]; }
+const ICO_Z = z => /cucin|retro/i.test(z) ? '🍳' : /distrib|banco/i.test(z) ? '🍷' : '•';
+const nomeP = i => i.nome + (i.attesa ? ' (in attesa)' : '');
+const senzaAtt = n => String(n).replace(/ \(in attesa\)$/, '');
+function clsSesso(n){ const x = sessoN(n); return x === 'M' ? 'm' : x === 'F' ? 'f' : x === 'R' ? 'res' : 'x'; }
+function isUnito(t){ return !!t && t.chiuso && /unito/i.test(t.evento || ''); }
+function stato(t){ if (t.chiuso) return 'closed'; if (!t.posti && !iscrDi(t.id).length) return 'ev'; return (mancano(t) > 0 || uominiMancano(t) > 0) ? 'miss' : 'full'; }
+function turniVisibili(){
+  const h = oggi();
+  return turniCas().filter(t => (settSel === 'tutte' || String(t.sett) === settSel) && (!$('#fPassati').checked || dt(t.data) >= h));
+}
+function lblTurno(t){ return `${t.turno}° turno${t.orario ? ' · ' + t.orario : ''}`; }
+function lblData(iso, lungo){ const d = dt(iso); return lungo ? `${GGL[d.getDay()]} ${d.getDate()} ${MESI[d.getMonth()]}` : `${GG[d.getDay()]} ${d.getDate()}/${d.getMonth()+1}`; }
+function giorniDi(ts){
+  const g = {}; ts.forEach(t => (g[t.data] = g[t.data] || []).push(t));
+  return Object.keys(g).sort().map(k => ({data:k, nota:g[k][0].nota, sett:g[k][0].sett, turni:g[k].sort((a,b) => a.turno - b.turno)}));
+}
+function spanDi(t, ts){ return isUnito(ts.find(x => x.turno === t.turno + 1)) ? 2 : 1; }
+
+/* ================= render ================= */
+/* all'apertura (e cambiando casetta) porta subito al primo giorno da oggi in poi */
+let daScorrere = true;
+function vaiAOggi(){
+  const h = oggi(), iso = `${h.getFullYear()}-${('0'+(h.getMonth()+1)).slice(-2)}-${('0'+h.getDate()).slice(-2)}`;
+  const el = [...document.querySelectorAll('#grid .day[data-g]')].find(d => d.dataset.g >= iso);
+  if (!el || $('#tab-turni').hidden) return;
+  const top = el.getBoundingClientRect().top + window.scrollY - $('header').offsetHeight - 8;
+  window.scrollTo({top: Math.max(top, 0), behavior: 'auto'});
+}
+function render(){
+  if (!casAttive().some(c => c.cod === casSel)) casSel = (casAttive()[0] || {}).cod || 'PAT';
+  const c = cfg();
+  SESSO = {}; D.vol.forEach(v => SESSO[v.nome] = v.sesso);
+  document.documentElement.style.setProperty('--verde', tema());
+  $('#titolo').textContent = `${c.icona ? c.icona + ' ' : ''}Turni ${c.nome} · Natale 2026`;
+  document.title = 'Turni ' + c.nome;
+  $('#casSel').innerHTML = casAttive().length > 1 ? casAttive().map(x => `<button data-cas="${esc(x.cod)}" class="${x.cod === c.cod ? 'on' : ''}">${esc(x.icona)} ${esc(nomeBreve(x))}</button>`).join('') : '';
+  $('#sub').textContent = `Aggiornato alle ${new Date().toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'})} · ${D.vol.length} volontari`;
+  $('#dl-vol').innerHTML = D.vol.map(v => `<option value="${esc(v.nome)}">`).join('');
+  document.body.classList.toggle('vol', !isAdmin());
+  const nAtt = D.iscr.filter(i => i.attesa).length;
+  $('#btAttesa').hidden = !isAdmin() || !nAtt; $('#btAttesa').textContent = `⏳ Da approvare (${nAtt})`;
+  $('#btLogin').textContent = isAdmin() ? '🔓 Esci' : '🔐 Admin';
+  if (!isAdmin() && $('#tab-turni').hidden) showTab('turni');
+  renderWeeks(); renderTurni(); renderVol(); renderMsgOptions(); renderMsg(); renderImp();
+  if (daScorrere && D.turni.length){ daScorrere = false; requestAnimationFrame(vaiAOggi); }
+}
+
+function renderWeeks(){
+  const ts = turniCas();
+  const setts = [...new Set(ts.map(t => String(t.sett)))];
+  $('#weeks').innerHTML = ['tutte', ...setts].map(s => {
+    const giorni = ts.filter(t => String(t.sett) === s).map(t => t.data).sort();
+    const lab = s === 'tutte' ? 'Tutte' : `Sett. ${s} (${lblData(giorni[0]).slice(4)}–${lblData(giorni[giorni.length-1]).slice(4)})`;
+    return `<button class="chip ${settSel === s ? 'on' : ''}" data-sett="${s}">${lab}</button>`;
+  }).join('');
+}
+
+function renderTurni(){
+  const c = cfg(), vis = turniVisibili();
+  const aperti = vis.filter(t => !t.chiuso && t.posti > 0);
+  const posti = aperti.reduce((a,t) => a + t.posti, 0);
+  const liberi = aperti.reduce((a,t) => a + mancano(t), 0);
+  const scoperti = aperti.filter(t => mancano(t) > 0).length;
+  const conTurni = new Set(D.iscr.map(i => i.nome));
+  const senza = D.vol.filter(v => !conTurni.has(v.nome)).length;
+  const perc = posti ? Math.round((posti - liberi) / posti * 100) : 0;
+  const senzaResp = c.resp ? vis.filter(t => !t.chiuso && t.posti > 0 && !t.resp).length : 0;
+  const usaU = vis.some(t => minUomini(t) > 0);
+  const turniU = vis.filter(t => uominiMancano(t) > 0).length;
+  const ADM = isAdmin(), mio = mioNome().toLowerCase(), oggiIso = isoDi(oggi());
+  const nAtt = D.iscr.filter(i => i.attesa && D.turni.some(t => t.id === i.id && t.cas === c.cod)).length;
+  $('#leg').innerHTML = `<span><i style="background:#FFF8E1;box-shadow:inset 3px 0 0 #E08A00;border:1px dashed #E08A00"></i>⏳ prenotazione in attesa di approvazione (il posto risulta già occupato)</span><span><i style="background:#DCEBFA;box-shadow:inset 3px 0 0 #1B6FA8"></i>uomo</span><span><i style="background:#FCE4EC;box-shadow:inset 3px 0 0 #D81B60"></i>donna</span><span><i style="background:#fff;box-shadow:inset 3px 0 0 #9E9E9E"></i>sesso non indicato</span>${usaU ? `<span>· minimo uomini per turno: <b>${c.minU || 0}</b> (modificabile per singolo turno con ⚙️) · pallini: uno per ogni volontario che manca, <b style="color:#1B6FA8">azzurri</b> = servono uomini</span>` : ''}`;
+  $('#kpis').innerHTML = !ADM ? `
+    <div class="kpi red"><b>${liberi}</b><span>posti liberi</span></div>
+    <div class="kpi red"><b>${scoperti}</b><span>turni da coprire</span></div>
+    <div class="kpi"><b>${perc}%</b><span>posti coperti</span></div>` : `
+    ${nAtt ? `<div class="kpi red" data-attesa="1" style="cursor:pointer"><b>⏳ ${nAtt}</b><span>prenotazioni da approvare</span></div>` : ''}
+    <div class="kpi red"><b>${liberi}</b><span>persone mancanti</span></div>
+    <div class="kpi red"><b>${scoperti}</b><span>turni scoperti su ${aperti.length} aperti</span></div>
+    <div class="kpi"><b>${perc}%</b><span>posti coperti (${posti - liberi}/${posti})</span></div>
+    ${usaU ? `<div class="kpi ${turniU ? 'red' : ''}"><b>${turniU}</b><span>turni con uomini insufficienti</span></div>` : ''}
+    ${c.resp ? `<div class="kpi ${senzaResp ? 'red' : ''}"><b>${senzaResp}</b><span>turni senza responsabile</span></div>` : ''}
+    <div class="kpi"><b>${senza}</b><span>volontari senza turni (tutte le casette)</span></div>`;
+
+  const soloScop = $('#fScoperti').checked;
+  const cerca = $('#fNome').value.trim().toLowerCase();
+  let html = '', settPrec = null;
+  giorniDi(vis).forEach(g => {
+    const ts = g.turni;
+    if (soloScop && !ts.some(t => mancano(t) > 0)) return;
+    if (cerca && !ts.some(t => iscrDi(t.id).some(i => i.nome.toLowerCase().includes(cerca)) || (t.resp || '').toLowerCase().includes(cerca))) return;
+    if (g.sett !== settPrec){ settPrec = g.sett; html += `<div class="week">Settimana ${esc(settPrec)}</div>`; }
+    const d = dt(g.data), wk = d.getDay() === 0 || d.getDay() === 6;
+    const mg = ts.reduce((a,t) => a + mancano(t), 0), mug = ts.reduce((a,t) => a + uominiMancano(t), 0);
+    const uS = n => `${n} uom${n > 1 ? 'ini' : 'o'}`;
+    const tuttoOk = ts.every(t => t.chiuso || stato(t) !== 'miss');
+    html += `<div class="day ${wk ? 'wknd' : ''} ${tuttoOk ? 'ok' : ''}" data-g="${g.data}"><div class="dh"><span class="d">${lblData(g.data, true)} <button class="gear" data-pdfg="${g.data}" title="PDF di questo giorno">📄</button></span>
+      ${g.nota ? `<span class="n">${esc(g.nota)}</span>` : ''}
+      <span class="tot">${mg ? `manca${mg > 1 ? 'no' : ''} <b style="color:var(--rosso)">${mg}</b>${mug ? ` (${uS(mug)})` : ''}` : mug ? `<b style="color:var(--rosso)">manca${mug > 1 ? 'no' : ''} ${uS(mug)}</b>` : '✓ giorno coperto'}</span></div><div class="turni" style="--n:${c.n}">`;
+    ts.forEach(t => {
+      if (isUnito(t)) return;
+      const st = stato(t), lst = iscrDi(t.id), m = mancano(t), span = spanDi(t, ts);
+      const or = span > 1 ? `turno unico · ${t.orario}` : lblTurno(t);
+      html += `<div class="t ${st} ${span > 1 ? 'span2' : ''}"><div class="th"><b><span class="tdate">${lblData(t.data)}</span>${esc(or)}</b>${ADM ? `<button class="gear" data-cfg="${t.id}" title="Impostazioni turno">⚙️</button>` : ''}</div>`;
+      if (t.evento && !/turno unico/i.test(t.evento)) html += `<div class="ev">${esc(t.evento)}</div>`;
+      if (t.chiuso) html += `<span class="badge c">CHIUSO</span>`;
+      else {
+        if (c.resp) html += `<div class="resp ${t.resp ? '' : 'vuoto'}">👤 ${t.resp ? 'Resp.: ' + esc(t.resp) : 'responsabile da assegnare'}</div>`;
+        const um = uominiMancano(t);
+        const uTxt = um ? `${um} uom${um > 1 ? 'ini' : 'o'}` : '';
+        html += st === 'ev' ? `<span class="badge e">nessun posto</span>`
+          : m ? `<span class="badge m">⚠ ${m > 1 ? `mancano ${m} volontari` : 'manca 1 volontario'}${um ? ` (${uTxt})` : ''}</span>`
+          : um ? `<span class="badge m">⚠ manca${um > 1 ? 'no' : ''} ${uTxt}</span>`
+          : `<span class="badge ok">✓ completo</span>`;
+        const chip = i => `<button class="p ${clsSesso(i.nome)} ${i.attesa ? 'att' : ''} ${cerca && i.nome.toLowerCase().includes(cerca) ? 'hl' : ''} ${!ADM && mio && i.nome.toLowerCase() === mio ? 'mio' : ''} ${ADM ? '' : 'virt'}" ${ADM ? `data-p="${t.id}" data-n="${esc(i.nome)}"` : ''}>${esc(i.nome)}${i.attesa ? '<small>in attesa</small>' : ''}</button>`;
+        const reaL = lst.filter(i => !isSeg(i.nome)), zs = zoneDi(t.cas);
+        if (zs.length) zs.forEach(z => { const g = reaL.filter(i => zonaDi(i, t.cas) === z);
+          html += `<div class="zh">${ICO_Z(z)} ${esc(z)}<span>${g.length}</span></div>` + g.map(chip).join(''); });
+        else html += reaL.map(chip).join('');
+        // un pallino per ogni volontario che manca: azzurri = uomini necessari, grigi = chiunque
+        if (m){ const nu = Math.min(um, m); html += `<div class="slots" title="${m} posti liberi${nu ? `, di cui ${nu} per uomini` : ''}">${'<i class="u"></i>'.repeat(nu)}${'<i></i>'.repeat(m - nu)}</div>`; }
+        if (!ADM){ if (m && t.data >= oggiIso && !(mio && lst.some(i => i.nome.toLowerCase() === mio))) html += `<button class="prenota" data-pren="${t.id}">✋ Prenotati</button>`; }
+        else html += `<form class="add" data-add="${t.id}"><input list="dl-vol" placeholder="Aggiungi nome…" autocomplete="off">${zs.length ? `<select title="Zona">${zs.map((z, k) => `<option ${k === zs.length - 1 ? 'selected' : ''}>${esc(z)}</option>`).join('')}</select>` : ''}<button>+</button></form>`;
+      }
+      html += `</div>`;
+    });
+    html += `</div></div>`;
+  });
+  $('#grid').innerHTML = html || '<div class="empty">Nessun turno da mostrare con questi filtri.</div>';
+}
+
+function normNome(n){ return n.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/['’`]/g,'').replace(/\s+/g,' ').trim().toLowerCase(); }
+function lev(a, b){ if (Math.abs(a.length - b.length) > 2) return 9; const d = Array.from({length:a.length+1}, (_, i) => [i]);
+  for (let j = 1; j <= b.length; j++) d[0][j] = j;
+  for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) d[i][j] = Math.min(d[i-1][j]+1, d[i][j-1]+1, d[i-1][j-1] + (a[i-1] === b[j-1] ? 0 : 1));
+  return d[a.length][b.length]; }
+function doppioni(){
+  const nomi = [...new Set([...D.vol.map(v => v.nome), ...D.iscr.map(i => i.nome)])].filter(n => n.toUpperCase() !== n && !/\/| - /.test(n));
+  const out = [];
+  for (let i = 0; i < nomi.length; i++) for (let j = i + 1; j < nomi.length; j++){
+    const a = normNome(nomi[i]), b = normNome(nomi[j]);
+    if (a === b || (a.length > 8 && lev(a, b) <= 1)) out.push([nomi[i], nomi[j]]);
+  }
+  return out;
+}
+function nTurni(n){ return D.iscr.filter(i => i.nome === n).length; }
+
+function renderVol(){
+  const dup = doppioni();
+  $('#vDup').innerHTML = dup.length ? `<div class="dup"><b>⚠ Possibili doppioni (${dup.length})</b> – stessa persona scritta in modi diversi?${
+    dup.map(([a,b], k) => `<div class="r"><span>${esc(a)} <small>(${nTurni(a)} turni)</small> ↔ ${esc(b)} <small>(${nTurni(b)} turni)</small></span><button class="btn" data-dup="${k}">🔗 Unisci</button></div>`).join('')}</div>` : '';
+  $('#vDup').onclick = e => { const b = e.target.closest('[data-dup]'); if (b) dlgUnisci(...dup[Number(b.dataset.dup)]); };
+
+  const cas = casAttive(), cnt = {};
+  const casDi = {}; D.turni.forEach(t => casDi[t.id] = t.cas);
+  D.iscr.forEach(i => { const k = casDi[i.id]; (cnt[i.nome] = cnt[i.nome] || {tot:0})[k] = (cnt[i.nome][k] || 0) + 1; cnt[i.nome].tot++; });
+  const q = $('#vCerca').value.trim().toLowerCase();
+  const nc = cfg().cod;
+  let lst = D.vol.map(v => ({...v, c: cnt[v.nome] || {tot:0}}))
+    .filter(v => (!q || v.nome.toLowerCase().includes(q)) && (!$('#vZero').checked || !v.c.tot));
+  if ($('#vOrd').value === 'n') lst.sort((a,b) => (b.c[nc] || 0) - (a.c[nc] || 0) || b.c.tot - a.c.tot || a.nome.localeCompare(b.nome));
+  else lst.sort((a,b) => a.nome.localeCompare(b.nome));
+  const multi = cas.length > 1;
+  const senzaS = D.vol.filter(v => !v.sesso).length;
+  if (senzaS) $('#vDup').insertAdjacentHTML('beforeend', `<div class="dup"><b>⚠ ${senzaS} volontari senza sesso indicato</b> – cliccali per completarlo (servono per il controllo del minimo di uomini).</div>`);
+  $('#vHead').innerHTML = `<tr><th>Volontario</th><th>Sesso</th>${multi ? cas.map(x => `<th>${esc(x.icona)} ${esc(nomeBreve(x))}</th>`).join('') + '<th>Tot.</th>' : '<th>Turni</th>'}<th>Telefono</th></tr>`;
+  $('#vBody').innerHTML = lst.map(v => `<tr class="${v.c.tot ? '' : 'zero'}" data-v="${esc(v.nome)}"><td>${esc(v.nome)}</td><td class="sx ${v.sesso || 'N'}">${v.sesso === 'M' ? '♂ M' : v.sesso === 'F' ? '♀ F' : '?'}</td>${
+    multi ? cas.map(x => `<td>${v.c[x.cod] || ''}</td>`).join('') + `<td><b>${v.c.tot}</b></td>` : `<td>${v.c.tot}</td>`}<td>${esc(v.tel)}</td></tr>`).join('')
+    || `<tr><td colspan="${cas.length + 4}" class="empty">Nessun volontario</td></tr>`;
+}
+
+/* ================= messaggio WhatsApp ================= */
+function renderMsgOptions(){
+  const sel = $('#mPeriodo'), cur = sel.value;
+  const setts = [...new Set(turniCas().map(t => String(t.sett)))];
+  sel.innerHTML = `<option value="7">Prossimi 7 giorni</option><option value="14">Prossimi 14 giorni</option>` +
+    setts.map(s => `<option value="s${s}">Settimana ${s}</option>`).join('') + `<option value="all">Tutto il periodo</option>`;
+  if (cur && [...sel.options].some(o => o.value === cur)) sel.value = cur;
+}
+function renderMsg(){
+  const c = cfg(), p = $('#mPeriodo').value || '7', h = oggi();
+  let ts = turniCas().filter(t => !t.chiuso && (mancano(t) > 0 || uominiMancano(t) > 0) && dt(t.data) >= h);
+  if (p === '7' || p === '14'){ const lim = new Date(h); lim.setDate(lim.getDate() + Number(p)); ts = ts.filter(t => dt(t.data) < lim); }
+  else if (p[0] === 's') ts = ts.filter(t => 's' + t.sett === p);
+  ts.sort((a,b) => a.data.localeCompare(b.data) || a.turno - b.turno);
+  const det = $('#mDett').checked;
+  let txt = `${c.icona ? c.icona + ' ' : ''}*${c.nome} – turni da coprire*\n`;
+  let g = null, tot = 0;
+  ts.forEach(t => {
+    if (t.data !== g){ g = t.data; txt += `\n*${lblData(g, true)}*${t.nota ? ' (' + t.nota + ')' : ''}\n`; }
+    const m = mancano(t); tot += m;
+    const unico = isUnito(D.turni.find(x => x.cas === t.cas && x.data === t.data && x.turno === t.turno + 1));
+    const um = uominiMancano(t);
+    txt += `• ${unico ? 'turno unico' : t.turno + '° turno'} ${t.orario}${det && m ? ` – mancano ${m}` : ''}${um ? ` (serve${um > 1 ? 'no' : ''} almeno ${um} uom${um > 1 ? 'ini' : 'o'})` : ''}\n`;
+  });
+  txt += ts.length ? `\nIn totale servono ancora *${tot}* persone. Chi può dare disponibilità risponda qui 🙏` : '\nTutti i turni del periodo sono coperti! 🎉';
+  $('#mTesto').value = txt;
+  $('#mWa').href = 'https://wa.me/?text=' + encodeURIComponent(txt);
+}
+
+/* ================= impostazioni ================= */
+function renderImp(){
+  if (document.activeElement && document.activeElement.closest('#impCas')) return;   // non cancellare mentre si scrive
+  $('#impCas').innerHTML = D.casette.map(c => {
+    const col = (c.colore && /^#?[0-9a-f]{6}$/i.test(c.colore)) ? (c.colore[0] === '#' ? c.colore : '#' + c.colore) : (COLORI[c.cod] || '#1F4E3D');
+    return `<form class="impbox" data-impcas="${esc(c.cod)}">
+      <h3 style="color:${col}">${esc(c.icona)} ${esc(c.nome)}${c.attiva === false ? ' <span class="badge c">DISATTIVATA</span>' : ''} <small style="color:#888;font-weight:400">(${esc(c.cod)} · ${c.n} turni al giorno)</small></h3>
+      <div class="impgrid">
+        <label>Nome<input type="text" name="nome" value="${esc(c.nome)}"></label>
+        <label>Icona (emoji)<input type="text" name="icona" value="${esc(c.icona)}" maxlength="4"></label>
+        <label>Colore<input type="color" name="colore" value="${col}" style="height:38px;padding:2px"></label>
+        <label>Minimo uomini per turno<input type="number" min="0" name="minU" value="${c.minU || 0}"></label>
+        <label>Zone (separate da virgola, vuoto = nessuna)<input type="text" name="zone" value="${esc((c.zone || []).join(', '))}" placeholder="es. Cucina, Distribuzione"></label>
+        <label style="justify-content:flex-end"><span class="chk" style="color:#1d1d1d;font-size:14px"><input type="checkbox" name="resp" ${c.resp ? 'checked' : ''}> Usa il responsabile di turno</span></label>
+        <label style="justify-content:flex-end"><span class="chk" style="color:#1d1d1d;font-size:14px"><input type="checkbox" name="attiva" ${c.attiva !== false ? 'checked' : ''}> Casetta attiva <small style="color:#888">(se la togli sparisce dalla dashboard, i dati restano)</small></span></label>
+      </div>
+      <div class="impgrid">${c.orari.map((o, k) => `<label>Orario standard ${k+1}° turno<input type="text" name="or${k}" value="${esc(o)}"></label>`).join('')}</div>
+      <label class="chk"><input type="checkbox" name="aggT" checked> Se cambio un orario, aggiornalo anche nei turni che hanno ancora quello vecchio</label>
+      <div class="acts" style="justify-content:flex-start;margin-top:10px"><button class="btn">💾 Salva ${esc(nomeBreve(c))}</button></div>
+    </form>`;
+  }).join('');
+  $('#impResp').innerHTML = (D.responsabili || []).map(r => `<span class="rchip">${esc(r)}<button type="button" data-delresp="${esc(r)}" title="Togli dall'elenco">✕</button></span>`).join('') || '<div class="det">Nessun responsabile in elenco.</div>';
+}
+$('#impCas').addEventListener('submit', async e => {
+  e.preventDefault();
+  const f = e.target, cod = f.dataset.impcas, c = D.casette.find(x => x.cod === cod);
+  if (!f.attiva.checked && c.attiva !== false && !confirm(`Disattivare ${c.nome}? Sparisce dalla dashboard e dalla pagina dei volontari, ma turni e iscrizioni restano nel foglio. Potrai riattivarla qui da Impostazioni.`)) return;
+  const campi = { nome: f.nome.value, icona: f.icona.value, colore: f.colore.value, minU: f.minU.value, resp: f.resp.checked, zone: f.zone.value, attiva: f.attiva.checked,
+    orari: c.orari.map((_, k) => f['or' + k].value) };
+  document.activeElement.blur();
+  try { D = await api('salvaCasetta', cod, campi, f.aggT.checked); render(); toast('Impostazioni salvate' + (D.msg ? ' · ' + D.msg : '')); }
+  catch(err){ toast(err.message || String(err), true); }
+});
+$('#impResp').onclick = async e => {
+  const b = e.target.closest('[data-delresp]'); if (!b) return;
+  if (!confirm(`Togliere ${b.dataset.delresp} dall'elenco dei responsabili? (resta assegnato ai turni dove è già indicato)`)) return;
+  await act('rimuoviResponsabile', [b.dataset.delresp], 'Responsabile tolto');
+};
+$('#impRespAdd').onsubmit = async e => {
+  e.preventDefault(); const inp = e.target.querySelector('input'), n = inp.value.trim(); if (!n) return;
+  if (await act('aggiungiResponsabile', [n], `${n} aggiunto ai responsabili`) === true) inp.value = '';
+};
+
+/* ================= dialoghi ================= */
+function openDlg(html){ $('#dlgBody').innerHTML = html; $('#dlg').showModal(); }
+function closeDlg(){ $('#dlg').close(); }
+
+/* ================= prenotazione del volontario ================= */
+function dlgPrenota(id){
+  const t = D.turni.find(x => x.id === id), c = cfgDi(t.cas), zs = zoneDi(t.cas), m = mancano(t), um = uominiMancano(t);
+  openDlg(`<h3>✋ Prenotati</h3>
+    <div class="det">${esc(c.icona)} ${esc(c.nome)} · <b>${lblData(t.data, true)}</b> · ${esc(lblTurno(t))}</div>
+    <div class="det">${m > 1 ? `${m} posti liberi` : '1 posto libero'}${um ? ` · servono ancora ${um} uom${um > 1 ? 'ini' : 'o'}` : ''}</div>
+    <form id="prF">
+      <div class="row"><label>Il tuo nome e cognome</label><input id="prN" list="dl-vol" autocomplete="off" value="${esc(mioNome())}" placeholder="Inizia a scrivere e scegli dall'elenco…"></div>
+      <div class="det" id="prInfo"></div>
+      ${zs.length ? `<div class="row"><label>Dove preferisci stare?</label><select id="prZ">${zs.map((z, k) => `<option ${k === zs.length - 1 ? 'selected' : ''}>${esc(z)}</option>`).join('')}</select></div>` : ''}
+      <div class="avviso">La prenotazione sarà <b>confermata da un responsabile</b>. Nel frattempo il posto risulta occupato a tuo nome con ⏳.</div>
+      <div class="acts"><button type="button" class="btn sec" id="prA">Annulla</button><button class="btn" id="prOk">Invia prenotazione</button></div>
+    </form>`);
+  const info = () => { const n = $('#prN').value.trim(); const ok = D.vol.some(v => v.nome.toLowerCase() === n.toLowerCase());
+    $('#prInfo').innerHTML = !n ? '' : ok ? '✓ Sei nell\'elenco volontari' : n.split(/\s+/).length < 2 ? '⚠ Scrivi nome <b>e</b> cognome' : `Non sei ancora nell'elenco: verrai aggiunto come nuovo volontario <b>${esc(n)}</b>`; };
+  $('#prN').oninput = info; info();
+  $('#prA').onclick = closeDlg;
+  $('#prF').onsubmit = async e => {
+    e.preventDefault();
+    const n = $('#prN').value.trim().replace(/\s+/g, ' ');
+    if (!n) return toast('Scrivi il tuo nome e cognome', true);
+    const noto = D.vol.find(v => v.nome.toLowerCase() === n.toLowerCase());
+    if (!noto && n.split(' ').length < 2) return toast('Scrivi nome e cognome', true);
+    if (!noto && !confirm(`"${n}" non è nell'elenco volontari. Confermi che è il tuo nome e cognome?`)) return;
+    $('#prOk').disabled = true;
+    try {
+      D = await api('prenota', id, n, zs.length ? $('#prZ').value : '');
+      try { localStorage.setItem('mioNome', noto ? noto.nome : n); } catch(_){}
+      closeDlg(); render(); toast('✓ Prenotazione inviata: in attesa di approvazione');
+    } catch(err){
+      $('#prOk').disabled = false;
+      const msg = (err && err.message) || String(err);
+      if (msg.includes('PIENO')) { closeDlg(); toast('Il turno si è appena riempito, scegline un altro', true); carica(true); }
+      else toast(msg, true);
+    }
+  };
+}
+
+/* ================= prenotazioni da approvare (amministratore) ================= */
+function locApprova(id, nome){ const x = D.iscr.find(i => i.id === id && i.nome === nome); if (x) x.attesa = false; }
+function dlgAttesa(){
+  const casDi = {}; D.turni.forEach(t => casDi[t.id] = t);
+  const lst = D.iscr.filter(i => i.attesa && casDi[i.id]).map(i => ({...i, t: casDi[i.id]}))
+    .sort((a,b) => a.t.data.localeCompare(b.t.data) || a.t.turno - b.t.turno);
+  if (!lst.length) return toast('Nessuna prenotazione da approvare');
+  const icona = cod => (D.casette.find(c => c.cod === cod) || {}).icona || '';
+  openDlg(`<h3>⏳ Prenotazioni da approvare (${lst.length})</h3>
+    <div style="max-height:55vh;overflow:auto">${lst.map((i, k) => `<div class="att-r"><span><b>${esc(i.nome)}</b>${D.vol.some(v => v.nome === i.nome && /pagina volontari/i.test(v.note || '')) ? ' <small style="color:#B06A00">nuovo</small>' : ''}<br>
+      <small>${icona(i.t.cas)} ${lblData(i.t.data)} · ${esc(lblTurno(i.t))}${i.zona ? ' · ' + esc(i.zona) : ''}${mancano(i.t) === 0 && i.t.posti ? '' : ''}</small></span>
+      <button class="btn" data-ok="${k}">✓ Approva</button><button class="btn del" data-no="${k}">✕ Rifiuta</button></div>`).join('')}</div>
+    <div class="acts"><button class="btn sec" id="atC">Chiudi</button><button class="btn" id="atT">✓ Approva tutte</button></div>`);
+  $('#atC').onclick = closeDlg;
+  $('#atT').onclick = () => { if (!confirm(`Approvare tutte le ${lst.length} prenotazioni?`)) return; closeDlg();
+    bg('approvaTutte', [], () => D.iscr.forEach(i => i.attesa = false), `${lst.length} prenotazioni approvate`); };
+  $('#dlgBody').onclick = e => {
+    const ok = e.target.closest('[data-ok]'), no = e.target.closest('[data-no]'); if (!ok && !no) return;
+    const i = lst[Number((ok || no).dataset.ok ?? (ok || no).dataset.no)];
+    const riga = (ok || no).closest('.att-r'); riga.style.opacity = .35; riga.querySelectorAll('button').forEach(b => b.disabled = true);
+    if (ok) bg('approva', [i.id, i.nome], () => locApprova(i.id, i.nome), `${i.nome} confermato`);
+    else bg('rifiuta', [i.id, i.nome], () => locRem(i.id, i.nome), `Prenotazione di ${i.nome} rifiutata`);
+    if (!D.iscr.some(x => x.attesa)) closeDlg();
+  };
+}
+
+function dlgPersona(id, nome){
+  const t = D.turni.find(x => x.id === id);
+  const dest = D.turni.filter(x => x.cas === t.cas && !x.chiuso && x.id !== id && dt(x.data) >= oggi() && !iscrDi(x.id).some(i => i.nome === nome))
+    .sort((a,b) => (a.data === t.data ? -1 : 0) - (b.data === t.data ? -1 : 0) || a.data.localeCompare(b.data) || a.turno - b.turno);
+  const zs = zoneDi(t.cas), isc = iscrDi(id).find(i => i.nome === nome) || {}, zCur = zonaDi(isc, t.cas);
+  openDlg(`<h3>${esc(nome)}</h3>
+    <div class="det">${lblData(t.data, true)} · ${lblTurno(t)}</div>
+    ${isc.attesa ? `<div class="avviso">⏳ Prenotazione fatta dal volontario, <b>da approvare</b>.<div style="display:flex;gap:8px;margin-top:8px"><button type="button" class="btn" id="dApp">✓ Approva</button><button type="button" class="btn del" id="dRif">✕ Rifiuta</button></div></div>` : ''}
+    ${zs.length ? `<div class="row"><label>Zona</label><div style="display:flex;gap:6px;flex-wrap:wrap">${zs.map(z => `<button type="button" class="btn ${z === zCur ? '' : 'sec'}" data-z="${esc(z)}">${ICO_Z(z)} ${esc(z)}</button>`).join('')}</div></div>` : ''}
+    <div class="row"><label>Sostituisci con un altro volontario (stesso posto)</label>
+      <div class="add" style="margin:0"><input id="dSub" list="dl-vol" placeholder="Nome del sostituto…" autocomplete="off"><button class="btn" id="dSubOk" type="button">Sostituisci</button></div></div>
+    <div class="row"><label>Sposta in un altro turno (stessa casetta)</label>
+      <select id="dMove"><option value="">— scegli —</option>${dest.map(x => `<option value="${x.id}">${lblData(x.data)} · ${x.turno}° ${x.orario}${mancano(x) ? ' (mancano ' + mancano(x) + ')' : ' (pieno)'}</option>`).join('')}</select></div>
+    <div class="acts">
+      <button class="btn del" id="dRem">Rimuovi dal turno</button>
+      <button class="btn sec" id="dAnn">Annulla</button>
+      <button class="btn" id="dOk">Sposta</button>
+    </div>`);
+  $('#dAnn').onclick = closeDlg;
+  if (isc.attesa){
+    $('#dApp').onclick = () => { closeDlg(); bg('approva', [id, nome], () => locApprova(id, nome), `${nome} confermato`); };
+    $('#dRif').onclick = () => { closeDlg(); bg('rifiuta', [id, nome], () => locRem(id, nome), `Prenotazione di ${nome} rifiutata`); };
+  }
+  document.querySelectorAll('#dlgBody [data-z]').forEach(b => b.onclick = async () => {
+    if (b.dataset.z === zCur) return closeDlg();
+    closeDlg(); bg('setZona', [id, nome, b.dataset.z], () => { const x = D.iscr.find(i => i.id === id && i.nome === nome); if (x) x.zona = b.dataset.z; }, `${nome} → ${b.dataset.z.toLowerCase()}`);
+  });
+  $('#dRem').onclick = () => { closeDlg(); bg('removeIscrizione', [id, nome], () => locRem(id, nome), `${nome} rimosso`); };
+  $('#dSubOk').onclick = async () => {
+    const nuovo = $('#dSub').value.trim(); if (!nuovo) return toast('Scrivi il nome del sostituto', true);
+    const speciale = nuovo.toUpperCase() === nuovo || /\/| - /.test(nuovo);
+    if (!speciale && !D.vol.some(v => v.nome.toLowerCase() === nuovo.toLowerCase()) && !confirm(`"${nuovo}" non è nell'elenco volontari. Aggiungerlo come nuovo volontario?`)) return;
+    closeDlg(); bg('sostituisciIscrizione', [id, nome, nuovo], () => {
+      if (iscrDi(id).some(i => i.nome.toLowerCase() === nuovo.toLowerCase())) throw new Error(nuovo + ' è già in questo turno');
+      const x = D.iscr.find(i => i.id === id && i.nome === nome); if (x) x.nome = nuovo; nuovoVol(nuovo);
+    }, `${nome} sostituito da ${nuovo}`);
+  };
+  $('#dOk').onclick = async () => {
+    const to = $('#dMove').value; if (!to) return toast('Scegli il turno di destinazione', true);
+    closeDlg();
+    if (pieno(to) && !confirm('Il turno di destinazione è già pieno. Spostare comunque (posto in più)?')) return;
+    const z = isc.zona || '';
+    bg('moveIscrizione', [id, to, nome, true, z], () => { locAdd(to, nome, z); locRem(id, nome); }, `${nome} spostato`);
+  };
+}
+
+function dlgTurno(id){
+  const t = D.turni.find(x => x.id === id), c = cfg();
+  const delGiorno = D.turni.filter(x => x.cas === t.cas && x.data === t.data);
+  const succ = delGiorno.find(x => x.turno === t.turno + 1), unico = isUnito(succ);
+  const respOpts = [...new Set([...(D.responsabili || []), t.resp].filter(Boolean))];
+  openDlg(`<h3>${lblData(t.data, true)}</h3><div class="det">${esc(c.nome)} · ${t.turno}° turno</div>
+    <div class="row"><label>Orario</label><input type="text" id="cOr" value="${esc(t.orario)}"></div>
+    <div class="row"><label>Persone necessarie (posti)</label><input type="number" min="0" id="cPo" value="${t.posti}"></div>
+    ${c.resp ? `<div class="row"><label>Responsabile del turno</label><select id="cRe"><option value="">— da assegnare —</option>${respOpts.map(r => `<option ${r === t.resp ? 'selected' : ''}>${esc(r)}</option>`).join('')}</select></div>` : ''}
+    <div class="row"><label>Minimo uomini in questo turno (vuoto = valore della casetta: ${c.minU || 0})</label><input type="number" min="0" id="cMu" value="${t.minU === null || t.minU === undefined ? '' : t.minU}" placeholder="${c.minU || 0}"></div>
+    <div class="row"><label>Evento / nota del turno</label><input type="text" id="cEv" value="${esc(t.evento)}"></div>
+    <label class="chk"><input type="checkbox" id="cCh" ${t.chiuso ? 'checked' : ''}> Turno chiuso</label>
+    ${unico ? `<div class="row"><label>Questo è un turno unico (${t.turno}° + ${t.turno + 1}° turno)</label><button type="button" class="btn sec" id="cDiv">✂️ Dividi in due turni</button></div>`
+      : succ && !succ.chiuso && !t.chiuso ? `<div class="row"><label>Numero di turni del giorno</label><button type="button" class="btn sec" id="cUni">🔗 Unisci al ${succ.turno}° turno (turno unico)</button></div>` : ''}
+    <div class="acts"><button class="btn sec" id="cAnn">Annulla</button><button class="btn" id="cOk">Salva</button></div>`);
+  $('#cAnn').onclick = closeDlg;
+  if (unico) $('#cDiv').onclick = () => dlgDividi(t, succ);
+  if ($('#cUni')) $('#cUni').onclick = () => dlgUnisciTurni(t, succ);
+  $('#cOk').onclick = async () => {
+    const campi = {orario: $('#cOr').value, posti: $('#cPo').value, evento: $('#cEv').value, chiuso: $('#cCh').checked};
+    if (c.resp) campi.resp = $('#cRe').value;
+    const mu = $('#cMu').value.trim(), muOld = t.minU === null || t.minU === undefined ? '' : String(t.minU);
+    if (mu !== muOld) campi.minU = mu;
+    if (campi.chiuso && !t.chiuso && iscrDi(id).length && !confirm('Nel turno ci sono già persone iscritte. Chiuderlo comunque? (le iscrizioni restano nel foglio)')) return;
+    closeDlg(); await act('updateTurno', [id, campi], 'Turno aggiornato');
+  };
+}
+
+/* dividere un turno unico: a quale turno va ciascun iscritto */
+function dlgDividi(t, succ){
+  const c = cfgDi(t.cas), nomi = iscrDi(t.id).map(i => i.nome), nasc = iscrDi(succ.id).length;
+  const o1 = c.orari[t.turno - 1] || '', o2 = c.orari[t.turno] || '';
+  openDlg(`<h3>✂️ Dividi il turno unico</h3><div class="det">${lblData(t.data, true)} · tornano il ${t.turno}° turno (${esc(o1)}) e il ${succ.turno}° turno (${esc(o2)})</div>
+    ${nomi.length ? `<div class="row"><label>In quale turno va ciascun iscritto?</label>
+      <div style="display:flex;gap:6px;margin-bottom:4px"><button type="button" class="btn sec" id="xTutti1">Tutti nel ${t.turno}°</button><button type="button" class="btn sec" id="xTutti2">Tutti nel ${succ.turno}°</button></div>
+      <div style="max-height:45vh;overflow:auto">${nomi.map((n, k) => `<div style="display:flex;align-items:center;gap:8px;padding:3px 0;border-bottom:1px solid #eee"><span style="flex:1">${esc(n)}</span>
+        <label class="chk"><input type="radio" name="x${k}" value="1" checked> ${t.turno}°</label><label class="chk"><input type="radio" name="x${k}" value="2"> ${succ.turno}°</label></div>`).join('')}</div></div>`
+      : `<div class="det" style="margin:10px 0">Nel turno unico non ci sono iscritti.</div>`}
+    ${nasc ? `<div class="det">Nel ${succ.turno}° turno c'erano già ${nasc} iscritti nascosti: torneranno visibili.</div>` : ''}
+    <div class="acts"><button class="btn sec" id="xAnn">Annulla</button><button class="btn" id="xOk">Dividi</button></div>`);
+  const tutti = v => document.querySelectorAll('#dlgBody input[type=radio][value="' + v + '"]').forEach(r => r.checked = true);
+  if (nomi.length){ $('#xTutti1').onclick = () => tutti('1'); $('#xTutti2').onclick = () => tutti('2'); }
+  $('#xAnn').onclick = closeDlg;
+  $('#xOk').onclick = async () => {
+    const nelSecondo = nomi.filter((n, k) => document.querySelector(`input[name=x${k}]:checked`).value === '2');
+    closeDlg(); await act('cambiaTurnoUnico', [t.id, false, {nelSecondo}], 'Turno diviso' + (nelSecondo.length ? ` · ${nelSecondo.length} spostati nel ${succ.turno}°` : ''));
+  };
+}
+/* unire due turni: cosa fare degli iscritti del secondo */
+function dlgUnisciTurni(t, succ){
+  const n2 = iscrDi(succ.id).map(i => i.nome), n1 = new Set(iscrDi(t.id).map(i => i.nome.toLowerCase()));
+  const doppi = n2.filter(n => n1.has(n.toLowerCase()));
+  openDlg(`<h3>🔗 Unisci in turno unico</h3><div class="det">${lblData(t.data, true)} · ${t.turno}° (${esc(t.orario)}) + ${succ.turno}° (${esc(succ.orario)})</div>
+    ${n2.length ? `<div class="row"><label>Nel ${succ.turno}° turno ci sono ${n2.length} iscritti: ${esc(n2.join(', '))}</label>
+      <label class="chk" style="color:#1d1d1d;font-size:15px"><input type="radio" name="uS" value="1" checked> Aggiungili al turno unico</label>
+      ${doppi.length ? `<div class="det" style="margin-left:24px">${esc(doppi.join(', '))} ${doppi.length > 1 ? 'sono già' : 'è già'} nel ${t.turno}° turno: non ${doppi.length > 1 ? 'vengono ripetuti' : 'viene ripetuto'}.</div>` : ''}
+      <label class="chk" style="color:#1d1d1d;font-size:15px"><input type="radio" name="uS" value="0"> Lasciali nel ${succ.turno}° turno (nascosti finché non dividi di nuovo)</label></div>`
+      : `<div class="det" style="margin:10px 0">Nel ${succ.turno}° turno non ci sono iscritti.</div>`}
+    <div class="acts"><button class="btn sec" id="uAnn2">Annulla</button><button class="btn" id="uOk2">Unisci</button></div>`);
+  $('#uAnn2').onclick = closeDlg;
+  $('#uOk2').onclick = async () => {
+    const sposta = !n2.length || document.querySelector('input[name=uS]:checked').value === '1';
+    closeDlg(); await act('cambiaTurnoUnico', [t.id, true, {sposta}], 'Turni uniti' + (sposta && n2.length ? ' · iscritti aggiunti al turno unico' : ''));
+  };
+}
+
+function dlgUnisci(a, b){
+  const pref = /[àèéìòù]/i.test(b) && !/[àèéìòù]/i.test(a) ? b : /'$/.test(a) ? b : (nTurni(b) > nTurni(a) ? b : a);
+  openDlg(`<h3>Unisci volontari</h3><div class="det">Quale nome è quello giusto? L'altro verrà eliminato e tutti i suoi turni passeranno al nome scelto.</div>
+    <div class="row">${[a,b].map(n => `<label class="chk" style="font-size:15px;color:#1d1d1d"><input type="radio" name="uK" value="${esc(n)}" ${n === pref ? 'checked' : ''}> ${esc(n)} <small>(${nTurni(n)} turni)</small></label>`).join('')}</div>
+    <div class="acts"><button class="btn sec" id="uAnn">Annulla</button><button class="btn" id="uOk">Unisci</button></div>`);
+  $('#uAnn').onclick = closeDlg;
+  $('#uOk').onclick = async () => {
+    const keep = document.querySelector('input[name=uK]:checked').value, del = keep === a ? b : a;
+    closeDlg(); await act('unisciVolontari', [del, keep], `${del} unito in ${keep}`);
+  };
+}
+
+function dlgVol(nome){
+  const v = D.vol.find(x => x.nome === nome) || {nome:'', tel:'', email:'', sesso:''};
+  const sue = D.iscr.filter(i => i.nome === nome).map(i => D.turni.find(t => t.id === i.id)).filter(Boolean)
+    .sort((a,b) => a.data.localeCompare(b.data) || a.turno - b.turno);
+  const cn = cod => { const x = D.casette.find(c => c.cod === cod); return x ? x.icona : ''; };
+  openDlg(`<h3>${nome ? esc(nome) : 'Nuovo volontario'}</h3>
+    <div class="row"><label>${nome ? 'Nome e cognome (correggi qui: si aggiorna in tutti i turni)' : 'Nome e cognome'}</label><input type="text" id="vNo" value="${esc(nome)}"></div>
+    <div class="row"><label>Sesso</label><select id="vSx"><option value="">— non indicato —</option><option value="M" ${v.sesso === 'M' ? 'selected' : ''}>♂ Uomo</option><option value="F" ${v.sesso === 'F' ? 'selected' : ''}>♀ Donna</option></select></div>
+    <div class="row"><label>Telefono</label><input type="tel" id="vTe" value="${esc(v.tel)}"></div>
+    <div class="row"><label>Email</label><input type="email" id="vEm" value="${esc(v.email)}"></div>
+    ${nome ? `<div class="row"><label>Turni (${sue.length})</label><div class="det">${sue.map(t => `${cn(t.cas)} ${lblData(t.data)} · ${t.turno}° ${t.orario}`).join('<br>') || 'nessuno'}</div></div>` : ''}
+    ${nome ? `<div class="row"><label>È la stessa persona di… (unisci)</label><select id="vUn"><option value="">—</option>${D.vol.filter(x => x.nome !== nome).map(x => `<option>${esc(x.nome)}</option>`).join('')}</select></div>` : ''}
+    <div class="acts">${nome ? `<button class="btn sec" id="vHl">Evidenzia nei turni</button>` : ''}<button class="btn sec" id="vAnn">Chiudi</button><button class="btn" id="vOk">Salva</button></div>`);
+  $('#vAnn').onclick = closeDlg;
+  if (nome) $('#vHl').onclick = () => { closeDlg(); $('#fNome').value = nome; showTab('turni'); renderTurni(); };
+  if (nome) $('#vUn').onchange = e => { if (e.target.value){ const altro = e.target.value; closeDlg(); dlgUnisci(nome, altro); } };
+  $('#vOk').onclick = async () => {
+    const n = $('#vNo').value.trim(); if (!n) return toast('Inserisci il nome', true);
+    closeDlg();
+    if (nome && n !== nome){
+      const esiste = D.vol.find(x => x.nome !== nome && x.nome.toLowerCase() === n.toLowerCase());
+      if (esiste){
+        if (!confirm(`"${esiste.nome}" esiste già. Sono la stessa persona? Unisco i turni di "${nome}" in "${esiste.nome}".`)) return;
+        await act('unisciVolontari', [nome, esiste.nome], `${nome} unito in ${esiste.nome}`); return;
+      }
+      const ok = await act('rinominaVolontario', [nome, n], `Nome corretto in ${n}`); if (ok !== true) return;
+    }
+    await act('saveVolontario', [{nome: n, tel: $('#vTe').value, email: $('#vEm').value, sesso: $('#vSx').value}], 'Volontario salvato');
+  };
+}
+
+/* ================= eventi ================= */
+function showTab(k){
+  document.querySelectorAll('nav button[data-tab]').forEach(b => b.classList.toggle('on', b.dataset.tab === k));
+  ['turni','vol','msg','imp'].forEach(x => $('#tab-' + x).hidden = x !== k);
+}
+document.querySelector('nav').onclick = e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.tab) showTab(b.dataset.tab);
+  else if (b.dataset.exp === 'xlsx') scaricaExcel();
+  else if (b.dataset.exp === 'pdf') dlgPdf('share');
+  else if (b.dataset.exp === 'pdfsave') dlgPdf('save');
+  else if (b.dataset.exp === 'attesa') dlgAttesa();
+  else if (b.dataset.exp === 'login') { if (isAdmin()) { if (confirm('Uscire dall\'area amministratore su questo dispositivo?')) esciAdmin(); } else dlgLogin(); }
+};
+$('#kpis').onclick = e => { if (e.target.closest('[data-attesa]')) dlgAttesa(); };
+$('#tgFiltri').onclick = () => { const on = $('#extra').classList.toggle('on'); $('#tgFiltri').textContent = on ? '✕ Chiudi filtri' : '🔎 Filtri e legenda'; };
+$('#casSel').onclick = e => { const b = e.target.closest('[data-cas]'); if (b) setCas(b.dataset.cas); };
+$('#weeks').onclick = e => { const b = e.target.closest('[data-sett]'); if (b){ settSel = b.dataset.sett; renderWeeks(); renderTurni(); } };
+['#fScoperti','#fPassati'].forEach(s => $(s).onchange = renderTurni);
+$('#fNome').oninput = renderTurni;
+$('#grid').addEventListener('click', e => {
+  const p = e.target.closest('[data-p]'); if (p) return dlgPersona(p.dataset.p, p.dataset.n);
+  const g = e.target.closest('[data-cfg]'); if (g) return dlgTurno(g.dataset.cfg);
+  const pg = e.target.closest('[data-pdfg]'); if (pg) return dlgPdfGiorno(pg.dataset.pdfg);
+  const pr = e.target.closest('[data-pren]'); if (pr) return dlgPrenota(pr.dataset.pren);
+});
+$('#grid').addEventListener('submit', async e => {
+  e.preventDefault();
+  const f = e.target, id = f.dataset.add, inp = f.querySelector('input'), nome = inp.value.trim();
+  if (!nome) return;
+  const speciale = nome.toUpperCase() === nome || /\/| - /.test(nome);
+  const nuovo = !speciale && !D.vol.some(v => v.nome.toLowerCase() === nome.toLowerCase());
+  if (nuovo && !confirm(`"${nome}" non è nell'elenco volontari. Aggiungerlo come nuovo volontario?`)) return;
+  const zSel = f.querySelector('select'), zona = zSel ? zSel.value : '';
+  const segOk = SESSO[nome] === 'M' && iscrDi(id).some(i => isSeg(i.nome));
+  if (!segOk && pieno(id) && !confirm('Il turno è già completo. Aggiungere comunque una persona in più?')) return;
+  bg('addIscrizione', [id, nome, true, zona], () => locAdd(id, nome, zona), `${nome} aggiunto${zona ? ' (' + zona.toLowerCase() + ')' : ''}`);
+});
+['#vCerca','#vZero','#vOrd'].forEach(s => $(s).addEventListener('input', renderVol));
+$('#vBody').onclick = e => { const r = e.target.closest('[data-v]'); if (r) dlgVol(r.dataset.v); };
+$('#vNuovo').onclick = () => dlgVol('');
+['#mPeriodo','#mDett'].forEach(s => $(s).onchange = renderMsg);
+$('#mCopia').onclick = async () => {
+  try { await navigator.clipboard.writeText($('#mTesto').value); toast('Messaggio copiato'); }
+  catch(_) { $('#mTesto').select(); document.execCommand('copy'); toast('Messaggio copiato'); }
+};
+$('#dlg').addEventListener('click', e => { if (e.target.id === 'dlg') closeDlg(); });
+
+/* ================= export ================= */
+function nomeFile(ext){
+  const c = cfg(), o = new Date(), p2 = x => ('0' + x).slice(-2);
+  return `Turni_${nomeBreve(c).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9]+/g, '')}_${p2(o.getDate())}-${p2(o.getMonth()+1)}_${p2(o.getHours())}${p2(o.getMinutes())}.${ext}`;
+}
+async function scaricaExcel(){
+  toast('Preparo il file Excel… (può servire fino a un minuto)');
+  try {
+    const r = await api('exportExcel', cfg().cod);
+    const bin = atob(r.b64), u8 = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+    const url = URL.createObjectURL(new Blob([u8], {type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
+    const a = document.createElement('a'); a.href = url; a.download = r.nome; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    toast('Excel scaricato: ' + r.nome);
+  } catch(e){ toast('Errore export: ' + (e.message || e), true); }
+}
+
+/* ---------- PDF (jsPDF) ---------- */
+function creaPdf(opz){
+  opz = opz || {};
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({unit:'mm', format:'a4'});
+  const c = cfg(), N = c.n;
+  const VERDE=rgb(tema()), ROSSO=[179,38,30], GR=[107,107,107], ROSA=[255,244,220], BLU=[21,101,192], FUX=[194,24,91], NERO=[29,29,29], CH=[236,236,236], CREMA=[251,246,233], OKV=[46,125,50], LINEA=[191,191,191], VIOLA=[244,241,250], RESP=rgb(tema()), ARANCIO=[176,122,0];
+  const DEF = c.orari;
+  const FS = 10, PAD = 2, LH = FS * 1.15 * 25.4 / 72;
+  const turni = turniCas().filter(t => !opz.sett || opz.sett.includes(String(t.sett))).sort((a,b) => a.data.localeCompare(b.data) || a.turno - b.turno);
+  if (!turni.length) throw new Error('Nessuna settimana selezionata');
+  const giorni = giorniDi(turni);
+  const weeks = [];
+  giorni.forEach(g => { let w = weeks[weeks.length-1]; if (!w || w.sett !== g.sett){ w = {sett:g.sett, giorni:[]}; weeks.push(w); } w.giorni.push(g); });
+  const ora = new Date().toLocaleString('it-IT', {day:'2-digit', month:'2-digit', year:'numeric', hour:'2-digit', minute:'2-digit'});
+  const totMan = turni.filter(t => !t.chiuso).reduce((a,t) => a + mancano(t), 0);
+  const fmtRange = (a,b) => { const x = dt(a), y = dt(b);
+    return x.getMonth() === y.getMonth() ? `${x.getDate()} – ${y.getDate()} ${MESI[y.getMonth()]} ${y.getFullYear()}`
+      : x.getFullYear() === y.getFullYear() ? `${x.getDate()} ${MESI[x.getMonth()]} – ${y.getDate()} ${MESI[y.getMonth()]} ${y.getFullYear()}`
+      : `${x.getDate()} ${MESI[x.getMonth()]} ${x.getFullYear()} – ${y.getDate()} ${MESI[y.getMonth()]} ${y.getFullYear()}`; };
+  const banda = () => { doc.setFillColor(...ROSSO); doc.rect(0, 0, 210, 3, 'F'); };
+  const titolo = (t, sub, y) => {
+    doc.setFont('helvetica','bold'); doc.setFontSize(17); doc.setTextColor(...VERDE); doc.text(t, 10, y);
+    if (sub){ doc.setFont('helvetica','normal'); doc.setFontSize(11); doc.setTextColor(...GR); doc.text(sub, 10, y + 6); }
+  };
+  const cerchi = (x, yc, n, maxW, nu) => {
+    doc.setLineWidth(0.35);
+    const step = 4, perRiga = Math.max(1, Math.floor(maxW / step));
+    for (let i = 0; i < n; i++){ const r = Math.floor(i / perRiga), cc = i % perRiga;
+      if (i < (nu || 0)){ doc.setDrawColor(...BLU); doc.setFillColor(...BLU); doc.circle(x + 1.6 + cc * step, yc + r * step, 1.4, 'FD'); }
+      else { doc.setDrawColor(150,150,150); doc.circle(x + 1.6 + cc * step, yc + r * step, 1.4, 'S'); } }
+  };
+  const colW = (190 - 30) / N;
+  const colStyles = {0:{cellWidth:30}}; for (let k = 1; k <= N; k++) colStyles[k] = {cellWidth: colW};
+
+  weeks.forEach((w, wi) => {
+    if (wi) doc.addPage();
+    banda();
+    let y = 13;
+    if (!wi){
+      doc.setFont('helvetica','bold'); doc.setFontSize(22); doc.setTextColor(...VERDE);
+      doc.text(`Turni ${c.nome} · Natale 2026`, 10, y + 2);
+      doc.setFont('helvetica','normal'); doc.setFontSize(10.5); doc.setTextColor(...GR);
+      doc.text(`Volontari Pro Marostica · aggiornato al ${ora}`, 10, y + 8.5);
+      doc.setFontSize(9);
+      const orariTxt = DEF.map((o, i) => `${i+1}° ${o}`).join(' · ');
+      const introL = doc.splitTextToSize(`Orari standard: ${orariTxt}. Quando un turno ha un orario diverso è indicato in grigio nella casella. Le caselle verdi sono i turni completi, quelle gialle i turni da completare: un pallino per ogni volontario che manca: azzurri = servono uomini, grigi = chiunque. Nomi in azzurro = uomini, in rosa = donne.`, 190);
+      doc.text(introL, 10, y + 13.5);
+      y += 13.5 + introL.length * 3.9 + 7;
+    }
+    titolo(`Settimana ${w.sett}`, fmtRange(w.giorni[0].data, w.giorni[w.giorni.length-1].data), y);
+    const meta = [];
+    const body = w.giorni.map(g => {
+      const d = dt(g.data), we = d.getDay() === 0 || d.getDay() === 6;
+      const rm = {we, d, nota: g.nota, celle:{}};
+      const row = [{content: ''}];
+      for (let k = 1; k <= N; k++){
+        const t = g.turni.find(x => x.turno === k);
+        if (!t){ row.push({content:'CHIUSO'}); rm.celle[row.length-1] = {tipo:'c'}; continue; }
+        if (isUnito(t)) continue;
+        const span = spanDi(t, g.turni), ci = row.length;
+        if (t.chiuso){ row.push({content: (t.evento ? t.evento + '\n' : '') + 'CHIUSO', colSpan: span}); rm.celle[ci] = {tipo:'c'}; continue; }
+        const m = mancano(t), st = stato(t);
+        const or = (t.orario !== DEF[t.turno-1] || span > 1) ? (span > 1 ? 'turno unico ' : '') + t.orario : '';
+        const ev = t.evento && !/turno unico/i.test(t.evento) ? t.evento : '';
+        const nomi = iscrDi(t.id).map(i => i.nome), um = uominiMancano(t), mu = minUomini(t);
+        const nu = Math.min(Math.max(um - riservati(t), 0), m);
+        const wCell = colW * span - 2*PAD;
+        doc.setFont('helvetica','italic'); doc.setFontSize(FS);
+        const risTxt = doc.getTextWidth('posto riservato a un uomo') <= wCell ? 'posto riservato a un uomo' : 'posto per un uomo';
+        const righe = [' ']; if (or) righe.push(' '); if (c.resp) righe.push(' '); if (ev) righe.push(ev);
+        const zsP = zoneDi(t.cas), iscT = iscrDi(t.id).filter(i => !isSeg(i.nome));
+        const gruppi = zsP.length ? zsP.map(z => ({z, nomi: iscT.filter(i => zonaDi(i, t.cas) === z).map(nomeP)})).filter(g => g.nomi.length) : [{z: '', nomi: iscT.map(nomeP)}];
+        gruppi.forEach(g => { if (g.z) righe.push(g.z.toUpperCase()); righe.push(...g.nomi); });
+        const perRiga = Math.max(1, Math.floor((colW * span - 2*PAD) / 4));
+        for (let r = 0; r < (m ? Math.ceil(m / perRiga) : 0); r++) righe.push(' ');
+        row.push({content: righe.join('\n'), colSpan: span});
+        rm.celle[ci] = {tipo: st === 'ev' ? 'e' : (m || um) ? 'm' : 'ok', m, um, nu, mu, mas: maschi(t), or, resp: t.resp, ev, nomi: nomi.filter(n => !isSeg(n)), gruppi};
+      }
+      meta.push(rm);
+      return row;
+    });
+    doc.autoTable({
+      startY: y + 10, margin: {left:10, right:10, bottom:14, top:10}, theme: 'grid', rowPageBreak: 'avoid',
+      head: [['Giorno', ...DEF.map((o, i) => `${i+1}° turno\n${o}`)]],
+      body,
+      styles: {font:'helvetica', fontSize:FS, cellPadding:PAD, valign:'top', lineColor:LINEA, lineWidth:0.25, textColor:[29,29,29], overflow:'linebreak'},
+      headStyles: {fillColor: VERDE, textColor: 255, halign:'center', valign:'middle', fontStyle:'bold', fontSize:10.5},
+      columnStyles: colStyles,
+      didParseCell: h => {
+        if (h.section !== 'body') return;
+        const rm = meta[h.row.index], cc = rm.celle[h.column.index];
+        if (h.column.index === 0){ h.cell.styles.minCellHeight = rm.nota ? 27 : 19; if (rm.we) h.cell.styles.fillColor = CREMA; return; }
+        if (!cc) return;
+        if (cc.tipo === 'c') Object.assign(h.cell.styles, {fillColor: CH, textColor: GR, halign:'center', valign:'middle', fontStyle:'bold', fontSize: 9.5});
+        else if (cc.tipo === 'm'){ h.cell.styles.fillColor = ROSA; h.cell.styles.textColor = ROSA; }
+        else if (cc.tipo === 'e'){ h.cell.styles.fillColor = VIOLA; h.cell.styles.textColor = VIOLA; }
+        else { h.cell.styles.fillColor = [207,235,213]; h.cell.styles.textColor = [207,235,213]; }
+      },
+      didDrawCell: h => {
+        if (h.section !== 'body') return;
+        const rm = meta[h.row.index], x = h.cell.x + PAD, top = h.cell.y + PAD;
+        if (h.column.index === 0){
+          doc.setFont('helvetica','bold'); doc.setFontSize(11); doc.setTextColor(29,29,29);
+          doc.text(GGL[rm.d.getDay()], x, top + 3.6);
+          doc.setFontSize(20); doc.text(String(rm.d.getDate()), x, top + 11.2);
+          doc.setFont('helvetica','normal'); doc.setFontSize(9); doc.setTextColor(...GR);
+          doc.text(MESI[rm.d.getMonth()], x, top + 15);
+          if (rm.nota){ doc.setFont('helvetica','italic'); doc.setFontSize(8); doc.setTextColor(...ROSSO);
+            doc.text(doc.splitTextToSize(rm.nota, h.cell.width - 2*PAD), x, top + 19); }
+          return;
+        }
+        const cc = rm.celle[h.column.index];
+        if (!cc || cc.tipo === 'c') return;
+        const base = top + FS * 0.3528 * 0.85;
+        let riga = 0;
+        doc.setFont('helvetica','bold'); doc.setFontSize(9.5);
+        if (cc.tipo === 'm'){
+          doc.setTextColor(...ROSSO);
+          const uT = `(${cc.um} uom${cc.um > 1 ? 'ini' : 'o'})`, wMax = h.cell.width - 2*PAD;
+          const fits = l => { doc.setFont('helvetica','bold'); doc.setFontSize(9.5); const a = doc.getTextWidth(l + ' '); doc.setFontSize(8.5); return a + (cc.um ? doc.getTextWidth(uT) : 0) <= wMax; };
+          let lab = cc.m ? (cc.m > 1 ? `mancano ${cc.m} volontari` : 'manca 1 volontario') : `manca${cc.um > 1 ? 'no' : ''} ${cc.um} uom${cc.um > 1 ? 'ini' : 'o'}`;
+          if (cc.m && !fits(lab)) lab = cc.m > 1 ? `mancano ${cc.m}` : 'manca 1';
+          doc.setFont('helvetica','bold'); doc.setFontSize(9.5); doc.setTextColor(...ROSSO);
+          doc.text(lab, x, base);
+          if (cc.m && cc.um){ const wl = doc.getTextWidth(lab + ' '); doc.setTextColor(...BLU); doc.setFontSize(8.5); doc.text(uT, x + wl, base); }
+        }
+        else if (cc.tipo === 'e'){ doc.setTextColor(...GR); doc.text('nessun posto da coprire', x, base); }
+        else { doc.setTextColor(...OKV); doc.setDrawColor(...OKV); doc.setLineWidth(0.5); doc.lines([[0.9,1],[1.9,-2.4]], x, base - 1.3); doc.text('completo', x + 3.6, base); }
+        if (cc.or){ riga++; doc.setFont('helvetica','normal'); doc.setFontSize(8); doc.setTextColor(...GR); doc.text(cc.or, x, base + LH * riga); }
+        if (c.resp){ riga++; doc.setFontSize(8.5);
+          if (cc.resp){ doc.setFont('helvetica','bold'); doc.setTextColor(...RESP); doc.text('Resp.: ' + cc.resp, x, base + LH * riga); }
+          else { doc.setFont('helvetica','italic'); doc.setTextColor(...ARANCIO); doc.text('resp. da assegnare', x, base + LH * riga); } }
+        // evento e nomi, colorati per sesso (rispettando gli a-capo di autotable)
+        const wTxt = h.cell.width - 2*PAD;
+        riga++;
+        if (cc.ev){ doc.setFont('helvetica','bold'); doc.setFontSize(FS); doc.setTextColor(...ROSSO);
+          doc.splitTextToSize(cc.ev, wTxt).forEach(l => { doc.text(l, x, base + LH * riga); riga++; }); }
+        cc.gruppi.forEach(g => {
+          if (g.z){ doc.setFont('helvetica','bold'); doc.setFontSize(7.5); doc.setTextColor(110,110,110);
+            doc.text(`${g.z.toUpperCase()} (${g.nomi.length})`, x, base + LH * riga); riga++; }
+          g.nomi.forEach(n => {
+          const sx = sessoN(senzaAtt(n));
+          doc.setFontSize(FS);
+          if (sx === 'R'){ doc.setFont('helvetica','italic'); doc.setTextColor(...BLU); }
+          else { doc.setFont('helvetica', 'normal'); doc.setTextColor(...(sx === 'M' ? BLU : sx === 'F' ? FUX : NERO)); }
+          doc.splitTextToSize(sx === 'R' ? cc.risTxt : n, wTxt).forEach(l => { doc.text(l, x, base + LH * riga); riga++; });
+          });
+        });
+        if (cc.m) cerchi(x, top + LH * (riga + 0.5) - LH * 0.15, cc.m, wTxt, Math.min(cc.um, cc.m));
+      }
+    });
+  });
+
+  // ---- riepilogo posti da coprire
+  if (opz.riepilogo !== false){
+  doc.addPage(); banda();
+  const totU = turni.filter(t => !t.chiuso).reduce((a, t) => a + uominiMancano(t), 0);
+  const uS = n => `${n} uom${n === 1 ? 'o' : 'ini'}`;
+  titolo('Posti da coprire', `In totale mancano ${totMan} volontari${totU ? `, di cui ${uS(totU)}` : ''} · tra parentesi (N U) gli uomini che mancano`, 13);
+  const rows = [], sm = [];
+  giorni.forEach(g => {
+    const d = dt(g.data);
+    const r = [`${GG[d.getDay()]} ${d.getDate()} ${MESI[d.getMonth()].slice(0,3)}`], st = {we: d.getDay() === 0 || d.getDay() === 6, c:{}}; let tot = 0, totUg = 0;
+    for (let k = 1; k <= N; k++){
+      const t = g.turni.find(x => x.turno === k);
+      if (t && isUnito(t)) continue;
+      const ci = r.length;
+      if (!t || t.chiuso){ r.push('chiuso'); st.c[ci] = 'c'; continue; }
+      const span = spanDi(t, g.turni), m = mancano(t), s0 = stato(t); tot += m;
+      const um = uominiMancano(t); totUg += um;
+      r.push({content: s0 === 'ev' ? '—' : (m ? String(m) : (um ? '' : 'ok')) + (um ? (m ? ' ' : '') + `(${um} U)` : ''), colSpan: span}); st.c[ci] = s0 === 'ev' ? '' : (m || um) ? 'm' : 'ok';
+    }
+    r.push(tot || totUg ? (tot ? String(tot) : '') + (totUg ? (tot ? ' ' : '') + `(${totUg} U)` : '') : '—'); st.c[N + 1] = (tot || totUg) ? 'm' : '';
+    rows.push(r); sm.push(st);
+  });
+  rows.push([{content:'Totale', colSpan: N + 1, styles:{fontStyle:'bold'}}, {content: String(totMan) + (totU ? ` (${totU} U)` : ''), styles:{fontStyle:'bold', textColor:ROSSO}}]);
+  doc.autoTable({
+    startY: 24, margin:{left:10, right:10, bottom:14}, theme:'grid',
+    head: [['Giorno', ...DEF.map((o, i) => `${i+1}° turno`), 'Totale']], body: rows,
+    styles: {fontSize:8.5, cellPadding:0.75, halign:'center', lineColor:LINEA, lineWidth:0.2},
+    headStyles: {fillColor:VERDE, textColor:255},
+    columnStyles: {0:{halign:'left', cellWidth:34}, [N + 1]:{cellWidth:24}},
+    didParseCell: h => {
+      if (h.section !== 'body' || !sm[h.row.index]) return;
+      const st = sm[h.row.index], k = st.c[h.column.index];
+      if (h.column.index === 0 && st.we) h.cell.styles.fillColor = CREMA;
+      if (k === 'c'){ h.cell.styles.fillColor = CH; h.cell.styles.textColor = GR; h.cell.styles.fontSize = 8; }
+      if (k === 'm'){ h.cell.styles.fillColor = h.column.index === N + 1 ? [255,255,255] : ROSA; h.cell.styles.textColor = ROSSO; h.cell.styles.fontStyle = 'bold'; }
+      if (k === 'ok'){ h.cell.styles.textColor = OKV; h.cell.styles.fontStyle = 'bold'; }
+    }
+  });
+
+  }
+  // ---- indice volontari
+  if (opz.indice !== false){
+  doc.addPage(); banda();
+  titolo('Turni per volontario', 'In ordine alfabetico per nome · tra parentesi l’orario del turno', 13);
+  const idx = {};
+  turni.forEach(t => { if (!t.chiuso) iscrDi(t.id).forEach(i => { if (i.nome.toUpperCase() !== i.nome) (idx[i.nome] = idx[i.nome] || []).push(t); }); });
+  const nAperti = turni.filter(t => !t.chiuso).length;
+  doc.autoTable({
+    startY: 24, margin: {left:10, right:10, bottom:14, top:10}, theme:'plain',
+    head: [['Volontario','N.','Turni']],
+    body: Object.keys(idx).sort((a,b) => a.localeCompare(b)).map(n => [n, idx[n].length,
+      idx[n].length > 40 ? `Presente nella maggior parte dei turni (${idx[n].length} su ${nAperti})`
+        : idx[n].map(t => `${GG[dt(t.data).getDay()]} ${t.data.slice(8)}/${t.data.slice(5,7)} ${t.turno}° (${t.orario})`).join(' · ')]),
+    styles: {fontSize:9, cellPadding:1.6, lineColor:LINEA}, headStyles:{fillColor: VERDE, textColor:255},
+    columnStyles: {0:{cellWidth:44, fontStyle:'bold'}, 1:{cellWidth:12, halign:'center', fontStyle:'bold', textColor:VERDE}},
+    alternateRowStyles: {fillColor:[246,248,247]}
+  });
+  }
+  const n = doc.getNumberOfPages();
+  for (let i = 1; i <= n; i++){ doc.setPage(i); doc.setFont('helvetica','normal'); doc.setFontSize(8); doc.setTextColor(...GR);
+    doc.text(`Turni ${c.nome} · Natale 2026`, 10, 289); doc.text(`Pagina ${i}`, 200, 289, {align:'right'}); }
+  let nome = nomeFile('pdf');
+  const settUsate = [...new Set(turni.map(t => String(t.sett)))];
+  if (opz.sett && settUsate.length < [...new Set(turniCas().map(t => String(t.sett)))].length) nome = nome.replace(/\.pdf$/, '_sett' + settUsate.join('-') + '.pdf');
+  return { doc, nome, totMan };
+}
+
+/* ---------- PDF di un giorno solo (pagina verticale, caratteri grandi) ---------- */
+function creaPdfGiorno(iso){ return creaPdfGiorni([iso]); }
+function creaPdfGiorni(lista){
+  lista = [...new Set([].concat(lista))].sort();
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({unit:'mm', format:'a4'});
+  const c = cfg(), TEMA = rgb(tema());
+  const ROSSO=[179,38,30], GR=[107,107,107], BLU=[21,101,192], FUX=[194,24,91], NERO=[29,29,29], CH=[236,236,236],
+        ROSA=[255,244,220], VERDEOK=[207,235,213], OKV=[46,125,50], VIOLA=[244,241,250], ARANCIO=[176,122,0], LINEA=[191,191,191];
+  lista = lista.filter(iso => turniCas().some(t => t.data === iso));
+  if (!lista.length) throw new Error('Nessun turno nei giorni scelti');
+  const X = 10, W = 190, LH = 6.3, colW = W / 2;
+  const ora = new Date().toLocaleString('it-IT', {day:'2-digit', month:'2-digit', year:'numeric', hour:'2-digit', minute:'2-digit'});
+  const banda = () => { doc.setFillColor(...TEMA); doc.rect(0, 0, 210, 3, 'F'); };
+  banda();
+  let y = 0, totMan = 0, totU = 0, curTit = '';
+  const nuovaPag = h => { if (y + h > 280){ doc.addPage(); banda(); y = 14;
+    if (curTit){ doc.setFont('helvetica','bold'); doc.setFontSize(13); doc.setTextColor(...TEMA); doc.text(curTit + ' (segue)', X, y); y += 5; } } };
+  lista.forEach((iso, gi) => {
+  const ts = turniCas().filter(t => t.data === iso).sort((a,b) => a.turno - b.turno);
+  const d = dt(iso), titoloG = `${GGL[d.getDay()]} ${d.getDate()} ${MESI[d.getMonth()]} ${d.getFullYear()}`;
+  if (!gi){
+    doc.setFont('helvetica','bold'); doc.setFontSize(24); doc.setTextColor(...TEMA); doc.text(titoloG, X, 17);
+    doc.setFont('helvetica','normal'); doc.setFontSize(11); doc.setTextColor(...GR);
+    doc.text(`Turni ${c.nome} · Natale 2026 · aggiornato al ${ora}`, X, 24);
+    y = 30;
+  } else {
+    y += 3; curTit = ''; nuovaPag(60);                       // il titolo del giorno non resta da solo in fondo alla pagina
+    doc.setDrawColor(...TEMA); doc.setLineWidth(0.6); if (y > 20) doc.line(X, y, X + W, y);
+    doc.setFont('helvetica','bold'); doc.setFontSize(20); doc.setTextColor(...TEMA); doc.text(titoloG, X, y + 9);
+    y += 14;
+  }
+  curTit = titoloG;
+  if (ts[0].nota){ doc.setFont('helvetica','italic'); doc.setFontSize(11); doc.setTextColor(...ROSSO); doc.text(ts[0].nota, X, y); y += 6; }
+  ts.forEach(t => {
+    if (isUnito(t)) return;
+    const span = spanDi(t, ts);
+    const lab = `${span > 1 ? 'Turno unico' : t.turno + '° turno'}${t.orario ? ' · ' + t.orario : ''}`;
+    if (t.chiuso){
+      nuovaPag(12);
+      doc.setFillColor(...CH); doc.rect(X, y, W, 10, 'F');
+      doc.setFont('helvetica','bold'); doc.setFontSize(13); doc.setTextColor(...GR);
+      doc.text(lab, X + 3, y + 6.8); doc.text('CHIUSO' + (t.evento && !/unito/i.test(t.evento) ? ' – ' + t.evento : ''), X + W - 3, y + 6.8, {align:'right'});
+      y += 14; return;
+    }
+    const m = mancano(t), um = uominiMancano(t), st = stato(t); totMan += m; totU += um;
+    const ev = t.evento && !/turno unico/i.test(t.evento) ? t.evento : '';
+    const zs = zoneDi(t.cas), isc = iscrDi(t.id).filter(i => !isSeg(i.nome));
+    const gruppi = zs.length ? zs.map(z => ({z, nomi: isc.filter(i => zonaDi(i, t.cas) === z).map(nomeP)})).filter(g => g.nomi.length)
+                             : [{z:'', nomi: isc.map(nomeP)}];
+    let righe = (c.resp ? 1 : 0) + (ev ? 1 : 0) + (m ? 1.3 : 0);
+    gruppi.forEach(g => { righe += (g.z ? 0.9 : 0) + Math.ceil(g.nomi.length / 2); });
+    const hBody = Math.max(righe, 1) * LH + 5;
+    nuovaPag(10 + hBody);
+    // intestazione colorata
+    doc.setFillColor(...TEMA); doc.rect(X, y, W, 10, 'F');
+    doc.setFont('helvetica','bold'); doc.setFontSize(14); doc.setTextColor(255,255,255);
+    doc.text(lab, X + 3, y + 7);
+    const uT = n => `${n} uom${n > 1 ? 'ini' : 'o'}`;
+    const stTxt = st === 'ev' ? 'nessun posto da coprire' : m ? `${m > 1 ? `mancano ${m} volontari` : 'manca 1 volontario'}${um ? ` (${uT(um)})` : ''}` : um ? `manca${um > 1 ? 'no' : ''} ${uT(um)}` : 'COMPLETO';
+    doc.setFontSize(11.5); doc.text(stTxt, X + W - 3, y + 7, {align:'right'});
+    // corpo
+    const yb = y + 10;
+    doc.setFillColor(...(st === 'full' ? VERDEOK : st === 'ev' ? VIOLA : ROSA)); doc.setDrawColor(...LINEA); doc.setLineWidth(0.3);
+    doc.rect(X, yb, W, hBody, 'FD');
+    let yy = yb + 6;
+    if (c.resp){
+      doc.setFontSize(11.5);
+      if (t.resp){ doc.setFont('helvetica','bold'); doc.setTextColor(...TEMA); doc.text('Responsabile: ' + t.resp, X + 4, yy); }
+      else { doc.setFont('helvetica','italic'); doc.setTextColor(...ARANCIO); doc.text('responsabile da assegnare', X + 4, yy); }
+      yy += LH;
+    }
+    if (ev){ doc.setFont('helvetica','bold'); doc.setFontSize(11.5); doc.setTextColor(...ROSSO); doc.text(ev, X + 4, yy); yy += LH; }
+    gruppi.forEach(g => {
+      if (g.z){ doc.setFont('helvetica','bold'); doc.setFontSize(9.5); doc.setTextColor(100,100,100);
+        doc.text(`${g.z.toUpperCase()} (${g.nomi.length})`, X + 4, yy - 0.5); yy += LH * 0.9; }
+      g.nomi.forEach((n, k) => {
+        const sx = sessoN(senzaAtt(n));
+        doc.setFont('helvetica','normal'); doc.setFontSize(12.5); doc.setTextColor(...(sx === 'M' ? BLU : sx === 'F' ? FUX : NERO));
+        doc.text(doc.splitTextToSize(n, colW - 8)[0], X + 4 + (k % 2) * colW, yy + Math.floor(k / 2) * LH);
+      });
+      yy += Math.ceil(g.nomi.length / 2) * LH;
+    });
+    if (m){
+      const nu = Math.min(um, m);
+      doc.setFont('helvetica','bold'); doc.setFontSize(10.5); doc.setTextColor(...ROSSO);
+      doc.text('Posti liberi:', X + 4, yy + 1);
+      const x0 = X + 4 + doc.getTextWidth('Posti liberi:') + 4;
+      doc.setLineWidth(0.4);
+      for (let i = 0; i < m; i++){
+        const cx = x0 + i * 5.5;
+        if (i < nu){ doc.setDrawColor(...BLU); doc.setFillColor(...BLU); doc.circle(cx, yy, 1.9, 'FD'); }
+        else { doc.setDrawColor(150,150,150); doc.circle(cx, yy, 1.9, 'S'); }
+      }
+      if (nu){ doc.setFont('helvetica','normal'); doc.setFontSize(9); doc.setTextColor(...BLU); doc.text('(pieni = servono uomini)', x0 + m * 5.5 + 1, yy + 1); }
+    }
+    y = yb + hBody + 5;
+  });
+  });
+  // piè di pagina
+  const n = doc.getNumberOfPages();
+  for (let i = 1; i <= n; i++){ doc.setPage(i); doc.setFont('helvetica','normal'); doc.setFontSize(8.5); doc.setTextColor(...GR);
+    doc.text('Nomi in azzurro = uomini, in rosa = donne', 10, 289);
+    doc.text(`Turni ${c.nome} · Natale 2026${n > 1 ? ' · pagina ' + i : ''}`, 200, 289, {align:'right'}); }
+  const p2 = x => ('0' + x).slice(-2), d1 = dt(lista[0]), d2 = dt(lista[lista.length - 1]);
+  const breve = nomeBreve(c).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9]+/g, '');
+  const nome = lista.length === 1 ? `Turni_${breve}_${GG[d1.getDay()]}${p2(d1.getDate())}-${p2(d1.getMonth()+1)}.pdf`
+    : `Turni_${breve}_${p2(d1.getDate())}-${p2(d1.getMonth()+1)}_al_${p2(d2.getDate())}-${p2(d2.getMonth()+1)}_${lista.length}giorni.pdf`;
+  const giorno = lista.length === 1 ? `${GGL[d1.getDay()]} ${d1.getDate()} ${MESI[d1.getMonth()]}`
+    : `${lista.length} giorni (${lista.map(g => lblData(g)).join(', ')})`;
+  return { doc, nome, totMan, totU, giorno };
+}
+function dlgPdfGiorno(iso){
+  if (!window.jspdf) return toast('Libreria PDF non caricata: ricarica la pagina', true);
+  openDlg(`<h3>📄 Turni del giorno</h3><div class="det">${esc(cfg().nome)} · ${lblData(iso, true)}</div>
+    <div class="row"><label>Formato</label><div style="display:flex;gap:6px;flex-wrap:wrap">
+      <label class="chk" style="color:#1d1d1d;font-size:15px"><input type="radio" name="gFmt" value="jpg" checked> 🖼 Immagine JPG</label>
+      <label class="chk" style="color:#1d1d1d;font-size:15px"><input type="radio" name="gFmt" value="pdf"> 📄 PDF</label></div></div>
+    <div class="acts"><button class="btn sec" id="gAnn">Annulla</button><button class="btn sec" id="gSave">⬇ Scarica</button><button class="btn" id="gShare">📤 Condividi</button></div>`);
+  const jpg = () => document.querySelector('input[name=gFmt]:checked').value === 'jpg';
+  $('#gAnn').onclick = closeDlg;
+  $('#gSave').onclick = () => { closeDlg(); jpg() ? scaricaJpg([iso]) : scaricaPdf({giorno: iso}); };
+  $('#gShare').onclick = () => { closeDlg(); jpg() ? condividiJpg([iso]) : condividiPdf({giorno: iso}); };
+}
+/* ---------- immagine JPG di un giorno (1080 px di larghezza, adatta a WhatsApp) ---------- */
+function creaJpgGiorno(iso){
+  const c = cfg(), TEMA = tema();
+  const ts = turniCas().filter(t => t.data === iso).sort((a,b) => a.turno - b.turno);
+  if (!ts.length) throw new Error('Nessun turno in questo giorno');
+  const d = dt(iso), W = 1080, M = 36, IW = W - 2*M, LH = 46, F = '-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif';
+  const COL = {rosso:'#B3261E', gr:'#6B6B6B', blu:'#1565C0', fux:'#C2185B', nero:'#1d1d1d', ch:'#ECECEC', rosa:'#FFF4DC', ok:'#CFEBD5', viola:'#F4F1FA', arancio:'#B07A00', linea:'#BFBFBF'};
+  const uT = n => `${n} uom${n > 1 ? 'ini' : 'o'}`;
+  // prepara i blocchi e calcola l'altezza
+  const blocchi = ts.filter(t => !isUnito(t)).map(t => {
+    const span = spanDi(t, ts), lab = `${span > 1 ? 'Turno unico' : t.turno + '° turno'}${t.orario ? ' · ' + t.orario : ''}`;
+    if (t.chiuso) return {chiuso: true, lab, ev: t.evento && !/unito/i.test(t.evento) ? t.evento : '', h: 70};
+    const m = mancano(t), um = uominiMancano(t), st = stato(t);
+    const ev = t.evento && !/turno unico/i.test(t.evento) ? t.evento : '';
+    const zs = zoneDi(t.cas), isc = iscrDi(t.id).filter(i => !isSeg(i.nome));
+    const gruppi = zs.length ? zs.map(z => ({z, nomi: isc.filter(i => zonaDi(i, t.cas) === z).map(nomeP)})).filter(g => g.nomi.length) : [{z:'', nomi: isc.map(nomeP)}];
+    let righe = (c.resp ? 1 : 0) + (ev ? 1 : 0) + (m ? 1.2 : 0);
+    gruppi.forEach(g => { righe += (g.z ? 0.85 : 0) + Math.ceil(g.nomi.length / 2); });
+    const stTxt = st === 'ev' ? 'nessun posto' : m ? `${m > 1 ? `mancano ${m}` : 'manca 1'}${um ? ` (${uT(um)})` : ''}` : um ? `manca${um > 1 ? 'no' : ''} ${uT(um)}` : '✓ COMPLETO';
+    return {lab, t, m, um, st, ev, gruppi, stTxt, hb: Math.max(righe, 1) * LH + 34, h: 72 + Math.max(righe, 1) * LH + 34};
+  });
+  const nota = ts[0].nota;
+  const H = 30 + 150 + (nota ? 44 : 0) + blocchi.reduce((a, b) => a + b.h + 24, 0) + 70;
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const x = cv.getContext('2d');
+  const txt = (s, px, py, font, col, align) => { x.font = font; x.fillStyle = col; x.textAlign = align || 'left'; x.fillText(s, px, py); };
+  const taglia = (s, maxW) => { if (x.measureText(s).width <= maxW) return s; while (s.length > 1 && x.measureText(s + '…').width > maxW) s = s.slice(0, -1); return s + '…'; };
+  x.fillStyle = '#fff'; x.fillRect(0, 0, W, H);
+  x.fillStyle = TEMA; x.fillRect(0, 0, W, 12);
+  txt(`${GGL[d.getDay()]} ${d.getDate()} ${MESI[d.getMonth()]} ${d.getFullYear()}`, M, 92, `bold 60px ${F}`, TEMA);
+  const ora = new Date().toLocaleString('it-IT', {day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit'});
+  txt(`${c.icona ? c.icona + ' ' : ''}Turni ${c.nome} · aggiornato al ${ora}`, M, 140, `26px ${F}`, COL.gr);
+  let y = 180;
+  if (nota){ txt(nota, M, y + 6, `italic 28px ${F}`, COL.rosso); y += 44; }
+  blocchi.forEach(b => {
+    if (b.chiuso){
+      x.fillStyle = COL.ch; x.fillRect(M, y, IW, 70);
+      txt(b.lab, M + 20, y + 46, `bold 32px ${F}`, COL.gr);
+      txt('CHIUSO' + (b.ev ? ' – ' + b.ev : ''), W - M - 20, y + 46, `bold 28px ${F}`, COL.gr, 'right');
+      y += 70 + 24; return;
+    }
+    x.fillStyle = TEMA; x.fillRect(M, y, IW, 72);
+    txt(b.lab, M + 20, y + 49, `bold 36px ${F}`, '#fff');
+    txt(b.stTxt, W - M - 20, y + 48, `bold 28px ${F}`, '#fff', 'right');
+    const yb = y + 72;
+    x.fillStyle = b.st === 'full' ? COL.ok : b.st === 'ev' ? COL.viola : COL.rosa; x.fillRect(M, yb, IW, b.hb);
+    x.strokeStyle = COL.linea; x.lineWidth = 2; x.strokeRect(M + 1, yb, IW - 2, b.hb - 1);
+    let yy = yb + 44; const colW = (IW - 40) / 2;
+    if (c.resp){
+      if (b.t.resp) txt('Responsabile: ' + b.t.resp, M + 20, yy, `bold 28px ${F}`, TEMA);
+      else txt('responsabile da assegnare', M + 20, yy, `italic 28px ${F}`, COL.arancio);
+      yy += LH;
+    }
+    if (b.ev){ txt(b.ev, M + 20, yy, `bold 28px ${F}`, COL.rosso); yy += LH; }
+    b.gruppi.forEach(g => {
+      if (g.z){ txt(`${g.z.toUpperCase()} (${g.nomi.length})`, M + 20, yy - 4, `bold 22px ${F}`, '#666'); yy += LH * 0.85; }
+      g.nomi.forEach((n, k) => {
+        const sx = sessoN(senzaAtt(n)); x.font = `32px ${F}`;
+        txt(taglia(n, colW - 16), M + 20 + (k % 2) * colW, yy + Math.floor(k / 2) * LH, `32px ${F}`, sx === 'M' ? COL.blu : sx === 'F' ? COL.fux : COL.nero);
+      });
+      yy += Math.ceil(g.nomi.length / 2) * LH;
+    });
+    if (b.m){
+      const nu = Math.min(b.um, b.m);
+      txt('Posti liberi:', M + 20, yy + 4, `bold 26px ${F}`, COL.rosso);
+      x.font = `bold 26px ${F}`; const x0 = M + 20 + x.measureText('Posti liberi:').width + 26;
+      for (let i = 0; i < b.m; i++){
+        x.beginPath(); x.arc(x0 + i * 34, yy - 5, 12, 0, Math.PI * 2); x.lineWidth = 3;
+        if (i < nu){ x.fillStyle = COL.blu; x.fill(); x.strokeStyle = COL.blu; } else x.strokeStyle = '#969696';
+        x.stroke();
+      }
+      if (nu) txt('(pieni = servono uomini)', x0 + b.m * 34 + 6, yy + 3, `22px ${F}`, COL.blu);
+    }
+    y = yb + b.hb + 24;
+  });
+  txt('Nomi in azzurro = uomini, in rosa = donne', M, H - 28, `22px ${F}`, COL.gr);
+  txt('Pro Marostica · Natale 2026', W - M, H - 28, `22px ${F}`, COL.gr, 'right');
+  const p2 = v => ('0' + v).slice(-2);
+  const nome = `Turni_${nomeBreve(c).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9]+/g, '')}_${GG[d.getDay()]}${p2(d.getDate())}-${p2(d.getMonth()+1)}.jpg`;
+  return new Promise(res => cv.toBlob(bl => res({blob: bl, nome, man: blocchi.reduce((a, b) => a + (b.m || 0), 0)}), 'image/jpeg', 0.92));
+}
+async function immaginiGiorni(lista){
+  lista = [...new Set(lista)].sort().filter(g => turniCas().some(t => t.data === g));
+  if (!lista.length) throw new Error('Nessun turno nei giorni scelti');
+  const out = []; for (const g of lista) out.push(await creaJpgGiorno(g)); return out;
+}
+function scaricaFile(blob, nome){
+  const url = URL.createObjectURL(blob), a = document.createElement('a'); a.href = url; a.download = nome;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
+async function scaricaJpg(lista){
+  try { const imgs = await immaginiGiorni(lista);
+    for (const [k, im] of imgs.entries()){ scaricaFile(im.blob, im.nome); if (k < imgs.length - 1) await new Promise(r => setTimeout(r, 400)); }
+    toast(imgs.length > 1 ? `${imgs.length} immagini scaricate` : 'Immagine scaricata: ' + imgs[0].nome);
+  } catch(e){ toast('Errore creazione immagine: ' + (e.message || e), true); }
+}
+async function condividiJpg(lista){
+  let imgs; try { imgs = await immaginiGiorni(lista); } catch(e){ return toast('Errore creazione immagine: ' + (e.message || e), true); }
+  const files = imgs.map(im => new File([im.blob], im.nome, {type:'image/jpeg'}));
+  const man = imgs.reduce((a, im) => a + im.man, 0);
+  const testo = `Turni ${cfg().nome}` + (man ? ` – mancano ancora ${man} persone` : ' – tutti i turni coperti');
+  try {
+    if (navigator.canShare && navigator.canShare({files})){ await navigator.share({files, text: testo}); return; }
+  } catch(e){ if (e && e.name === 'AbortError') return; }
+  for (const im of imgs) scaricaFile(im.blob, im.nome);
+  toast('Condivisione non disponibile qui: immagini scaricate');
+}
+
+function generaPdf(opz){ return opz && opz.giorni ? creaPdfGiorni(opz.giorni) : opz && opz.giorno ? creaPdfGiorno(opz.giorno) : creaPdf(opz); }
+
+/* scelta delle settimane (o di un giorno) prima di creare il PDF */
+function dlgPdf(azione){
+  if (!window.jspdf) return toast('Libreria PDF non caricata: ricarica la pagina', true);
+  const ts = turniCas(), h = oggi();
+  const setts = [...new Set(ts.map(t => String(t.sett)))];
+  const info = s => { const g = ts.filter(t => String(t.sett) === s).map(t => t.data).sort(); const fine = dt(g[g.length-1]);
+    return {da: lblData(g[0]).slice(4), a: lblData(g[g.length-1]).slice(4), passata: fine < h,
+      man: ts.filter(t => String(t.sett) === s && !t.chiuso).reduce((x, t) => x + mancano(t), 0)}; };
+  const giorni = [...new Set(ts.map(t => t.data))].sort();
+  const oggiIso = (() => { const o = h; return `${o.getFullYear()}-${('0'+(o.getMonth()+1)).slice(-2)}-${('0'+o.getDate()).slice(-2)}`; })();
+  const gDef = giorni.find(g => g >= oggiIso) || giorni[giorni.length - 1];
+  const manG = g => ts.filter(t => t.data === g && !t.chiuso).reduce((x, t) => x + mancano(t), 0);
+  openDlg(`<h3>${azione === 'share' ? '📤 Condividi PDF' : '⬇ Scarica PDF'}</h3><div class="det">${esc(cfg().nome)}</div>
+    <div style="display:flex;gap:6px;margin:10px 0 4px"><button type="button" class="btn" id="mSett">📅 Settimane</button><button type="button" class="btn sec" id="mGiorno">📄 Giorni</button></div>
+    <div id="boxGiorno" hidden><div class="det">Scegli uno o più giorni: ogni giorno con i suoi turni, caratteri grandi</div>
+      <div style="display:flex;gap:6px;margin:6px 0;flex-wrap:wrap"><button type="button" class="btn sec" data-gq="1">Oggi</button><button type="button" class="btn sec" data-gq="3">Prossimi 3</button><button type="button" class="btn sec" data-gq="7">Prossimi 7</button><button type="button" class="btn sec" data-gq="0">Nessuno</button></div>
+      <div style="display:flex;gap:14px;margin:2px 0 6px"><label class="chk" style="color:#1d1d1d"><input type="radio" name="pFmt" value="pdf" checked> 📄 PDF</label><label class="chk" style="color:#1d1d1d"><input type="radio" name="pFmt" value="jpg"> 🖼 Immagini JPG (una per giorno)</label></div>
+      <label class="chk" style="font-size:13px;color:#777;margin-bottom:4px"><input type="checkbox" id="pPass"> Mostra anche i giorni passati</label>
+      <div class="row" id="pLista" style="gap:2px;max-height:42vh;overflow:auto;margin-top:0">${giorni.map(g => `<label class="chk" data-pass="${g < oggiIso ? 1 : 0}" style="font-size:15px;color:#1d1d1d;padding:3px 0;${g < oggiIso ? 'display:none' : ''}"><input type="checkbox" name="pdfG" value="${g}" ${g === gDef ? 'checked' : ''}> ${lblData(g, true)} <small style="color:#777">${g < oggiIso ? 'passato · ' : ''}${manG(g) ? `mancano ${manG(g)}` : 'coperto'}</small></label>`).join('')}</div></div>
+    <div id="boxSett"><div class="det">Scegli le settimane da mettere nel PDF</div>
+    <div class="row" style="gap:2px;max-height:45vh;overflow:auto">${setts.map(s => { const i = info(s);
+      return `<label class="chk" style="font-size:15px;color:#1d1d1d;padding:3px 0"><input type="checkbox" name="pdfS" value="${s}" ${i.passata ? '' : 'checked'}> Settimana ${s} <small style="color:#777">(${i.da}–${i.a})${i.passata ? ' · passata' : ''}${i.man ? ` · mancano ${i.man}` : ' · coperta'}</small></label>`; }).join('')}</div>
+    <div style="display:flex;gap:8px;margin:4px 0 8px"><button class="btn sec" type="button" id="pTutte">Tutte</button><button class="btn sec" type="button" id="pNess">Nessuna</button></div>
+    <label class="chk"><input type="checkbox" id="pRiep" checked> Pagina "Posti da coprire"</label>
+    <label class="chk"><input type="checkbox" id="pInd" checked> Pagina "Turni per volontario"</label></div>
+    <div class="acts"><button class="btn sec" id="pAnn">Annulla</button><button class="btn" id="pOk">${azione === 'share' ? 'Crea e condividi' : 'Crea e scarica'}</button></div>`);
+  const boxes = () => [...document.querySelectorAll('input[name=pdfS]')];
+  $('#pTutte').onclick = () => boxes().forEach(b => b.checked = true);
+  $('#pNess').onclick = () => boxes().forEach(b => b.checked = false);
+  $('#pAnn').onclick = closeDlg;
+  let modo = 'sett';
+  const setModo = k => { modo = k; $('#boxSett').hidden = k !== 'sett'; $('#boxGiorno').hidden = k !== 'giorno';
+    $('#mSett').className = 'btn' + (k === 'sett' ? '' : ' sec'); $('#mGiorno').className = 'btn' + (k === 'giorno' ? '' : ' sec'); };
+  $('#mSett').onclick = () => setModo('sett'); $('#mGiorno').onclick = () => setModo('giorno');
+  $('#pPass').onchange = e => document.querySelectorAll('#pLista [data-pass="1"]').forEach(l => l.style.display = e.target.checked ? '' : 'none');
+  document.querySelectorAll('[data-gq]').forEach(b => b.onclick = () => {
+    const n = Number(b.dataset.gq), dopo = giorni.filter(g => g >= oggiIso);
+    const scelti = new Set(n ? (dopo.length ? dopo : giorni.slice(-1)).slice(0, n) : []);
+    document.querySelectorAll('input[name=pdfG]').forEach(x => x.checked = scelti.has(x.value));
+  });
+  $('#pOk').onclick = () => {
+    if (modo === 'giorno'){
+      const gs = [...document.querySelectorAll('input[name=pdfG]:checked')].map(b => b.value);
+      if (!gs.length) return toast('Seleziona almeno un giorno', true);
+      const fmt = document.querySelector('input[name=pFmt]:checked').value;
+      closeDlg();
+      if (fmt === 'jpg') return azione === 'share' ? condividiJpg(gs) : scaricaJpg(gs);
+      return azione === 'share' ? condividiPdf({giorni: gs}) : scaricaPdf({giorni: gs});
+    }
+    const sel = boxes().filter(b => b.checked).map(b => b.value);
+    if (!sel.length) return toast('Seleziona almeno una settimana', true);
+    const opz = {sett: sel, riepilogo: $('#pRiep').checked, indice: $('#pInd').checked};
+    closeDlg();
+    if (azione === 'share') condividiPdf(opz); else scaricaPdf(opz);
+  };
+}
+
+function scaricaPdf(opz){
+  if (!window.jspdf) return toast('Libreria PDF non caricata: ricarica la pagina', true);
+  try { const r = generaPdf(opz); r.doc.save(r.nome); toast('PDF scaricato: ' + r.nome); }
+  catch(e){ toast('Errore creazione PDF: ' + e.message, true); }
+}
+
+async function condividiPdf(opz){
+  if (!window.jspdf) return toast('Libreria PDF non caricata: ricarica la pagina', true);
+  let r;
+  try { r = generaPdf(opz); } catch(e){ return toast('Errore creazione PDF: ' + e.message, true); }
+  const blob = r.doc.output('blob');
+  const file = new File([blob], r.nome, {type:'application/pdf'});
+  const testo = r.giorno ? `Turni ${cfg().nome} – ${r.giorno}` + (r.totMan ? ` – mancano ancora ${r.totMan} persone` : ' – tutti i turni coperti') : `Turni ${cfg().nome} aggiornati – mancano ancora ${r.totMan} persone`;
+  try {
+    if (navigator.canShare && navigator.canShare({files:[file]})){
+      await navigator.share({files:[file], title: r.nome, text: testo});
+      return;
+    }
+  } catch(e){ if (e && e.name === 'AbortError') return; }
+  toast('Salvo il PDF nel Drive…');
+  try {
+    const b64 = r.doc.output('datauristring').split(',')[1];
+    const res = await api('salvaPdf', b64, r.nome);
+    const a = document.createElement('a'); a.href = res.url; a.target = '_blank'; a.rel = 'noopener';
+    document.body.appendChild(a); a.click(); a.remove();
+    toast('PDF salvato in Drive › PDF turni. Per WhatsApp: ⋮ → Invia una copia');
+  } catch(e){
+    const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = r.nome; a.click();
+    toast('PDF scaricato: ' + r.nome);
+  }
+}
+
+/* ================= avvio + aggiornamento automatico ================= */
+async function carica(silenzioso){
+  try { D = await api('getData'); render(); }
+  catch(e){ if (!silenzioso) { $('#grid').innerHTML = `<div class="empty">Errore nel caricamento: ${esc(e.message || e)}</div>`; } }
+}
+if (/INCOLLA_QUI/.test(window.API_URL || '')) $('#grid').innerHTML = '<div class="empty">Pagina non ancora configurata: nel file index.html su GitHub incolla l\'URL dell\'app web al posto di INCOLLA_QUI_URL_APP_WEB.</div>';
+else carica();
+setInterval(() => { if (!inVolo && !$('#dlg').open && document.visibilityState === 'visible' && !document.activeElement.closest('form') && $('#tab-imp').hidden) carica(true); }, 60000);
+</script>
+</body>
+</html>
