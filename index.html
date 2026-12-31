@@ -130,6 +130,9 @@
   .p.att::before{content:'⏳ ';font-style:normal}
   .p.att small{color:#B06A00;font-size:11px;font-style:normal;margin-left:4px}
   .p.mio{outline:2px solid #F3C64F}
+  .sug{display:flex;flex-direction:column;gap:3px;margin-top:4px}
+  .sug button{text-align:left;border:1px solid var(--linea);background:#F6F8FA;border-radius:8px;padding:9px 12px;font:inherit;font-size:15px;cursor:pointer}
+  .sug button:hover,.sug button:active{background:var(--verde);color:#fff;border-color:var(--verde)}
   .prenota{display:block;width:100%;margin-top:8px;background:#fff;color:var(--verde);border:2px solid var(--verde);border-radius:10px;padding:9px;font:inherit;font-weight:700;font-size:15px;cursor:pointer}
   .prenota:hover{background:var(--verde);color:#fff}
   .avviso{background:#FFF8E1;border:1px solid #F3C64F;border-radius:10px;padding:8px 12px;margin-bottom:10px;font-size:14px}
@@ -610,7 +613,7 @@ function dlgPrenota(id){
     <div class="det">${esc(c.icona)} ${esc(c.nome)} · <b>${lblData(t.data, true)}</b> · ${esc(lblTurno(t))}</div>
     <div class="det">${m > 1 ? `${m} posti liberi` : '1 posto libero'}${um ? ` · servono ancora ${um} uom${um > 1 ? 'ini' : 'o'}` : ''}</div>
     <form id="prF">
-      <div class="row"><label>Il tuo nome e cognome</label><input id="prN" list="dl-vol" autocomplete="off" value="${esc(mioNome())}" placeholder="Inizia a scrivere e scegli dall'elenco…"></div>
+      <div class="row"><label>Il tuo nome e cognome</label><input id="prN" autocomplete="off" value="${esc(mioNome())}" placeholder="Scrivi le prime lettere e scegli…"><div id="prSug" class="sug"></div></div>
       <div class="det" id="prInfo"></div>
       ${zs.length ? `<div class="row"><label>Dove preferisci stare?</label><select id="prZ">${zs.map((z, k) => `<option ${k === zs.length - 1 ? 'selected' : ''}>${esc(z)}</option>`).join('')}</select></div>` : ''}
       <div class="avviso">La prenotazione sarà <b>confermata da un responsabile</b>. Nel frattempo il posto risulta occupato a tuo nome con ⏳.</div>
@@ -618,7 +621,18 @@ function dlgPrenota(id){
     </form>`);
   const info = () => { const n = $('#prN').value.trim(); const ok = D.vol.some(v => v.nome.toLowerCase() === n.toLowerCase());
     $('#prInfo').innerHTML = !n ? '' : ok ? '✓ Sei nell\'elenco volontari' : n.split(/\s+/).length < 2 ? '⚠ Scrivi nome <b>e</b> cognome' : `Non sei ancora nell'elenco: verrai aggiunto come nuovo volontario <b>${esc(n)}</b>`; };
-  $('#prN').oninput = info; info();
+  // suggerimenti: nomi dell'elenco che iniziano con le lettere scritte (nome o cognome)
+  const norm = x => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const sug = () => {
+    const q = norm($('#prN').value.trim()), box = $('#prSug');
+    if (q.length < 2 || D.vol.some(v => norm(v.nome) === q)) { box.innerHTML = ''; return; }
+    const parti = q.split(/\s+/);
+    const hit = D.vol.map(v => v.nome).filter(n => { const w = norm(n).split(/\s+/); return parti.every(p => w.some(x => x.startsWith(p))); })
+      .sort((a, b) => a.localeCompare(b)).slice(0, 6);
+    box.innerHTML = hit.map(n => `<button type="button" data-sn="${esc(n)}">${esc(n)}</button>`).join('');
+  };
+  $('#prSug').onclick = e => { const b = e.target.closest('[data-sn]'); if (!b) return; $('#prN').value = b.dataset.sn; $('#prSug').innerHTML = ''; info(); };
+  $('#prN').oninput = () => { sug(); info(); if ($('#prSug').children.length) $('#prInfo').innerHTML = 'Tocca il tuo nome qui sopra, oppure continua a scrivere nome e cognome'; }; info();
   $('#prA').onclick = closeDlg;
   $('#prF').onsubmit = async e => {
     e.preventDefault();
