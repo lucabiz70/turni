@@ -163,6 +163,7 @@
   <nav>
     <button data-tab="turni" class="on">Turni</button>
     <button data-tab="vol" class="solo-adm">Volontari</button>
+    <button data-tab="ric" class="solo-adm">📋 Richieste</button>
     <button data-tab="msg" class="solo-adm">Messaggio</button>
     <button data-tab="imp" class="solo-adm">⚙️ Impostazioni</button>
     <span style="flex:1"></span>
@@ -198,6 +199,12 @@
     </div>
     <div id="vDup"></div>
     <table class="v"><thead id="vHead"></thead><tbody id="vBody"></tbody></table>
+  </section>
+
+  <section id="tab-ric" hidden>
+    <div class="bar" id="rStati"></div>
+    <div class="bar"><input type="text" id="rCerca" placeholder="🔍 Cerca nome…" style="flex:1;min-width:180px"><select id="rCas"></select></div>
+    <div id="rLista"></div>
   </section>
 
   <section id="tab-msg" hidden>
@@ -402,7 +409,7 @@ function render(){
   $('#btAttesa').hidden = !isAdmin() || !nAtt; $('#btAttesa').textContent = `⏳ Da approvare (${nAtt})`;
   $('#btLogin').textContent = isAdmin() ? '🔓 Esci' : '🔐 Admin';
   if (!isAdmin() && $('#tab-turni').hidden) showTab('turni');
-  renderWeeks(); renderTurni(); renderVol(); renderMsgOptions(); renderMsg(); renderImp();
+  renderWeeks(); renderTurni(); renderVol(); renderRic(); renderMsgOptions(); renderMsg(); renderImp();
   if (daScorrere && D.turni.length){ daScorrere = false; requestAnimationFrame(vaiAOggi); }
 }
 
@@ -530,6 +537,41 @@ function renderVol(){
     || `<tr><td colspan="${cas.length + 4}" class="empty">Nessun volontario</td></tr>`;
 }
 
+/* ================= storico richieste dei volontari (solo amministratore) ================= */
+let rStato = 'tutte';
+function renderRic(){
+  if (!isAdmin()) return;
+  const all = D.richieste || [];
+  const stati = [['tutte', 'Tutte'], ['In attesa', '⏳ In attesa'], ['Approvata', '✓ Approvate'], ['Rifiutata', '✕ Rifiutate'], ['Rimossa', 'Rimosse']];
+  const cnt = k => k === 'tutte' ? all.length : all.filter(r => r.stato === k).length;
+  $('#rStati').innerHTML = stati.filter(([k]) => k === 'tutte' || cnt(k)).map(([k, l]) => `<button class="chip ${rStato === k ? 'on' : ''}" data-rs="${k}">${l} (${cnt(k)})</button>`).join('');
+  const selC = $('#rCas'), curC = selC.value;
+  selC.innerHTML = `<option value="">Tutte le casette</option>` + D.casette.map(c => `<option value="${esc(c.cod)}">${esc(c.icona)} ${esc(nomeBreve(c))}</option>`).join('');
+  if ([...selC.options].some(o => o.value === curC)) selC.value = curC;
+  const q = $('#rCerca').value.trim().toLowerCase(), cas = selC.value;
+  const lst = all.filter(r => (rStato === 'tutte' || r.stato === rStato) && (!cas || r.cas === cas) && (!q || r.nome.toLowerCase().includes(q)));
+  const icona = cod => (D.casette.find(c => c.cod === cod) || {}).icona || '';
+  const fq = x => { const m = String(x).match(/^(\d{4})-(\d{2})-(\d{2}) (\d{2}:\d{2})/); return m ? `${m[3]}/${m[2]} ${m[4]}` : x; };
+  const col = {'In attesa': '#E08A00', 'Approvata': '#2E7D32', 'Rifiutata': '#B3261E', 'Rimossa': '#777'};
+  $('#rLista').innerHTML = !all.length ? '<div class="empty">Nessuna richiesta registrata finora.<br><small>Da adesso ogni prenotazione fatta dai volontari compare qui, anche dopo l\'approvazione.</small></div>'
+    : !lst.length ? '<div class="empty">Nessuna richiesta con questi filtri.</div>'
+    : `<table class="v"><thead><tr><th>Richiesta</th><th>Volontario</th><th>Turno</th><th>Stato</th></tr></thead><tbody>${lst.map((r, k) => `<tr>
+        <td style="white-space:nowrap">${esc(fq(r.quando))}</td>
+        <td><b>${esc(r.nome)}</b>${r.nuovo ? ' <small style="color:#B06A00">nuovo</small>' : ''}</td>
+        <td>${icona(r.cas)} ${r.data ? lblData(r.data) : ''} · ${r.turno}° ${esc(r.orario)}${r.zona ? ` <small>(${esc(r.zona)})</small>` : ''}</td>
+        <td><b style="color:${col[r.stato] || '#333'}">${esc(r.stato)}</b>${r.gestita && r.gestita !== 'ora' ? `<br><small class="det">${esc(fq(r.gestita))}</small>` : ''}
+          ${r.stato === 'In attesa' ? `<div style="display:flex;gap:4px;margin-top:4px"><button class="btn" style="padding:3px 8px" data-rok="${k}">✓</button><button class="btn del" style="padding:3px 8px" data-rno="${k}">✕</button></div>` : ''}</td></tr>`).join('')}</tbody></table>`;
+  $('#rLista').onclick = e => {
+    const ok = e.target.closest('[data-rok]'), no = e.target.closest('[data-rno]'); if (!ok && !no) return;
+    const r = lst[Number(ok ? ok.dataset.rok : no.dataset.rno)];
+    if (!D.iscr.some(i => i.id === r.id && i.nome === r.nome && i.attesa)) return toast('Questa prenotazione non è più nel turno', true);
+    if (ok) bg('approva', [r.id, r.nome], () => locApprova(r.id, r.nome), `${r.nome} confermato`);
+    else bg('rifiuta', [r.id, r.nome], () => locRifiuta(r.id, r.nome), `Prenotazione di ${r.nome} rifiutata`);
+  };
+}
+$('#rStati').onclick = e => { const b = e.target.closest('[data-rs]'); if (b){ rStato = b.dataset.rs; renderRic(); } };
+$('#rCerca').oninput = renderRic; $('#rCas').onchange = renderRic;
+
 /* ================= messaggio WhatsApp ================= */
 function renderMsgOptions(){
   const sel = $('#mPeriodo'), cur = sel.value;
@@ -656,7 +698,9 @@ function dlgPrenota(id){
 }
 
 /* ================= prenotazioni da approvare (amministratore) ================= */
-function locApprova(id, nome){ const x = D.iscr.find(i => i.id === id && i.nome === nome); if (x) x.attesa = false; }
+function locRich(id, nome, stato){ (D.richieste || []).forEach(r => { if (r.stato === 'In attesa' && (!id || (r.id === id && r.nome === nome))) { r.stato = stato; r.gestita = 'ora'; } }); }
+function locApprova(id, nome){ const x = D.iscr.find(i => i.id === id && i.nome === nome); if (x) x.attesa = false; locRich(id, nome, 'Approvata'); }
+function locRifiuta(id, nome){ locRem(id, nome); locRich(id, nome, 'Rifiutata'); }
 function dlgAttesa(){
   const casDi = {}; D.turni.forEach(t => casDi[t.id] = t);
   const lst = D.iscr.filter(i => i.attesa && casDi[i.id]).map(i => ({...i, t: casDi[i.id]}))
@@ -670,13 +714,13 @@ function dlgAttesa(){
     <div class="acts"><button class="btn sec" id="atC">Chiudi</button><button class="btn" id="atT">✓ Approva tutte</button></div>`);
   $('#atC').onclick = closeDlg;
   $('#atT').onclick = () => { if (!confirm(`Approvare tutte le ${lst.length} prenotazioni?`)) return; closeDlg();
-    bg('approvaTutte', [], () => D.iscr.forEach(i => i.attesa = false), `${lst.length} prenotazioni approvate`); };
+    bg('approvaTutte', [], () => { D.iscr.forEach(i => i.attesa = false); locRich(null, null, 'Approvata'); }, `${lst.length} prenotazioni approvate`); };
   $('#dlgBody').onclick = e => {
     const ok = e.target.closest('[data-ok]'), no = e.target.closest('[data-no]'); if (!ok && !no) return;
     const i = lst[Number((ok || no).dataset.ok ?? (ok || no).dataset.no)];
     const riga = (ok || no).closest('.att-r'); riga.style.opacity = .35; riga.querySelectorAll('button').forEach(b => b.disabled = true);
     if (ok) bg('approva', [i.id, i.nome], () => locApprova(i.id, i.nome), `${i.nome} confermato`);
-    else bg('rifiuta', [i.id, i.nome], () => locRem(i.id, i.nome), `Prenotazione di ${i.nome} rifiutata`);
+    else bg('rifiuta', [i.id, i.nome], () => locRifiuta(i.id, i.nome), `Prenotazione di ${i.nome} rifiutata`);
     if (!D.iscr.some(x => x.attesa)) closeDlg();
   };
 }
@@ -702,7 +746,7 @@ function dlgPersona(id, nome){
   $('#dAnn').onclick = closeDlg;
   if (isc.attesa){
     $('#dApp').onclick = () => { closeDlg(); bg('approva', [id, nome], () => locApprova(id, nome), `${nome} confermato`); };
-    $('#dRif').onclick = () => { closeDlg(); bg('rifiuta', [id, nome], () => locRem(id, nome), `Prenotazione di ${nome} rifiutata`); };
+    $('#dRif').onclick = () => { closeDlg(); bg('rifiuta', [id, nome], () => locRifiuta(id, nome), `Prenotazione di ${nome} rifiutata`); };
   }
   document.querySelectorAll('#dlgBody [data-z]').forEach(b => b.onclick = async () => {
     if (b.dataset.z === zCur) return closeDlg();
@@ -839,7 +883,7 @@ function dlgVol(nome){
 /* ================= eventi ================= */
 function showTab(k){
   document.querySelectorAll('nav button[data-tab]').forEach(b => b.classList.toggle('on', b.dataset.tab === k));
-  ['turni','vol','msg','imp'].forEach(x => $('#tab-' + x).hidden = x !== k);
+  ['turni','vol','ric','msg','imp'].forEach(x => $('#tab-' + x).hidden = x !== k);
 }
 document.querySelector('nav').onclick = e => {
   const b = e.target.closest('button'); if (!b) return;
